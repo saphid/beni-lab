@@ -1,0 +1,43 @@
+{
+  "tool": "t3_project_create",
+  "arguments": {
+    "environmentId": "52697cd2-53d9-4a1d-9bf4-bc7ad9f5c5ff",
+    "title": "Beni Lab",
+    "workspaceRoot": "/home/saphid/projects/beni-lab",
+    "scripts": [
+      {
+        "id": "beni-sim-status",
+        "name": "Beni simulator status",
+        "icon": "debug",
+        "command": "systemctl --user --no-pager status beni-control-sim.service",
+        "runOnWorktreeCreate": false
+      },
+      {
+        "id": "beni-sim-logs",
+        "name": "Beni simulator logs",
+        "icon": "debug",
+        "command": "journalctl --user -u beni-control-sim.service -n 50 --no-pager",
+        "runOnWorktreeCreate": false
+      },
+      {
+        "id": "beni-tests",
+        "name": "Beni controller tests",
+        "icon": "test",
+        "command": "cd /home/saphid/projects/beni-control && .venv/bin/pytest -q",
+        "runOnWorktreeCreate": false
+      }
+    ]
+  },
+  "afterCreation": {
+    "tool": "t3_project_update",
+    "arguments": {
+      "environmentId": "52697cd2-53d9-4a1d-9bf4-bc7ad9f5c5ff",
+      "projectId": "REPLACE_WITH_CREATED_PROJECT_ID",
+      "defaultThreadEnvMode": "local",
+      "projectIcon": {
+        "kind": "emoji",
+        "emoji": "\ud83e\udd16"
+      }
+    }
+  }
+}

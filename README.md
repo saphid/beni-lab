@@ -1,6 +1,11 @@
 # Beni Lab
 
-Beni and Microduck development workspace on **lxso3**. Registered in T3 Code as **Beni Lab**.
+Beni and Microduck development workspace on **lxso3**. Intended T3 Code project: **Beni Lab**.
+
+T3 registration is pending: the project API rejected this calling thread with `capability_denied`
+because project changes require a live full-access/default thread or a full-access client.
+[registration-request.json](registration-request.json) contains the prepared API arguments;
+no project was registered and no new thread was created.
 
 ## Start here
 
@@ -20,7 +25,8 @@ journalctl --user -u beni-control-sim.service -n 50 --no-pager
 cd /home/saphid/projects/beni-control && .venv/bin/pytest -q
 ```
 
-T3 has saved actions for simulator status, recent logs and controller tests.
+The prepared registration includes actions for simulator status, recent logs and controller tests;
+these actions are not saved in T3 until registration succeeds.
 Physical Beni has not been connected or moved by this setup. The upstream real-robot
 controller remains hardware-unverified; a passing simulation does not diagnose a leg fault.
 
