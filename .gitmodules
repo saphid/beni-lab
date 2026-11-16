@@ -1,0 +1,15 @@
+[submodule "repos/open-beni"]
+	path = repos/open-beni
+	url = https://github.com/Mondo-Robotics/open-beni.git
+[submodule "repos/microduck"]
+	path = repos/microduck
+	url = https://github.com/pollen-robotics/microduck.git
+[submodule "repos/microduck_rl"]
+	path = repos/microduck_rl
+	url = https://github.com/pollen-robotics/microduck_rl.git
+[submodule "repos/microduck-mcp"]
+	path = repos/microduck-mcp
+	url = https://github.com/aj-dev-smith/microduck-mcp.git
+[submodule "repos/awesome-microduck"]
+	path = repos/awesome-microduck
+	url = https://github.com/joeynyc/awesome-microduck.git

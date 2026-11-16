@@ -1,0 +1,62 @@
+{
+  "host": "lxso3",
+  "workspaceRoot": "/home/saphid/projects/beni-lab",
+  "title": "Beni Lab",
+  "createdAt": "2026-11-16T07:07:31.072132+00:00",
+  "repositories": [
+    {
+      "name": "beni-control",
+      "url": "https://github.com/Riti0208/beni-control",
+      "path": "repos/beni-control",
+      "resolvedPath": "/home/saphid/projects/beni-control",
+      "revision": "1df6864e2da1d83251e125b35ef73e74758f0f2e",
+      "layout": "existing-installation-symlink",
+      "setupStatus": "installed; simulator running; hardware unverified"
+    },
+    {
+      "name": "open-beni",
+      "url": "https://github.com/Mondo-Robotics/open-beni",
+      "path": "repos/open-beni",
+      "resolvedPath": "/home/saphid/projects/beni-lab/repos/open-beni",
+      "revision": "4545b86a131d05519050df11a424368ef9f06b4f",
+      "layout": "git-submodule",
+      "setupStatus": "source and assets only"
+    },
+    {
+      "name": "microduck",
+      "url": "https://github.com/pollen-robotics/microduck",
+      "path": "repos/microduck",
+      "resolvedPath": "/home/saphid/projects/beni-lab/repos/microduck",
+      "revision": "2d99c3aafeeb282046d58e3f9501fd26a3347620",
+      "layout": "git-submodule",
+      "setupStatus": "source only"
+    },
+    {
+      "name": "microduck_rl",
+      "url": "https://github.com/pollen-robotics/microduck_rl",
+      "path": "repos/microduck_rl",
+      "resolvedPath": "/home/saphid/projects/beni-lab/repos/microduck_rl",
+      "revision": "0daab160d3fb1c2cbaba16a4a19052f36709dd9e",
+      "layout": "git-submodule",
+      "setupStatus": "source only; CUDA training not configured"
+    },
+    {
+      "name": "microduck-mcp",
+      "url": "https://github.com/aj-dev-smith/microduck-mcp",
+      "path": "repos/microduck-mcp",
+      "resolvedPath": "/home/saphid/projects/beni-lab/repos/microduck-mcp",
+      "revision": "61895b778129f8259aa06ae64739ac8d09f3d3f4",
+      "layout": "git-submodule",
+      "setupStatus": "source only; expected microduck/policies directory absent"
+    },
+    {
+      "name": "awesome-microduck",
+      "url": "https://github.com/joeynyc/awesome-microduck",
+      "path": "repos/awesome-microduck",
+      "resolvedPath": "/home/saphid/projects/beni-lab/repos/awesome-microduck",
+      "revision": "09bebf9ed359f68797a15b4ed1b7166faa73d37a",
+      "layout": "git-submodule",
+      "setupStatus": "curated reference index"
+    }
+  ]
+}
