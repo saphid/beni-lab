@@ -58,5 +58,13 @@
       "layout": "git-submodule",
       "setupStatus": "curated reference index"
     }
-  ]
+  ],
+  "t3Project": {
+    "id": "e34e8dcb-bb9e-47c2-ae05-1b93c686b9aa",
+    "environmentId": "52697cd2-53d9-4a1d-9bf4-bc7ad9f5c5ff",
+    "title": "Beni Lab",
+    "workspaceRoot": "/home/saphid/projects/beni-lab",
+    "defaultThreadEnvMode": "local",
+    "registered": true
+  }
 }

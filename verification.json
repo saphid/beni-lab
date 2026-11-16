@@ -1,0 +1,21 @@
+{
+  "host": "lxso3",
+  "projectId": "e34e8dcb-bb9e-47c2-ae05-1b93c686b9aa",
+  "checks": [
+    {
+      "id": "beni-sim-status",
+      "name": "Beni simulator status",
+      "exitCode": 0
+    },
+    {
+      "id": "beni-sim-logs",
+      "name": "Beni simulator logs",
+      "exitCode": 0
+    },
+    {
+      "id": "beni-tests",
+      "name": "Beni controller tests",
+      "exitCode": 0
+    }
+  ]
+}

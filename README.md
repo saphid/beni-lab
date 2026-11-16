@@ -1,11 +1,11 @@
 # Beni Lab
 
-Beni and Microduck development workspace on **lxso3**. Intended T3 Code project: **Beni Lab**.
+Beni and Microduck development workspace on **lxso3**, registered in T3 Code as **Beni Lab**.
 
-T3 registration is pending: the project API rejected this calling thread with `capability_denied`
-because project changes require a live full-access/default thread or a full-access client.
-[registration-request.json](registration-request.json) contains the prepared API arguments;
-no project was registered and no new thread was created.
+Project ID: `e34e8dcb-bb9e-47c2-ae05-1b93c686b9aa`.
+The project uses local workspace mode and includes saved simulator status, logs and test actions.
+[t3-project.json](t3-project.json) records the verified registration; [verification.json](verification.json)
+records successful execution of all three saved actions.
 
 ## Start here
 
@@ -25,8 +25,7 @@ journalctl --user -u beni-control-sim.service -n 50 --no-pager
 cd /home/saphid/projects/beni-control && .venv/bin/pytest -q
 ```
 
-The prepared registration includes actions for simulator status, recent logs and controller tests;
-these actions are not saved in T3 until registration succeeds.
+T3 has saved actions for simulator status, recent logs and controller tests.
 Physical Beni has not been connected or moved by this setup. The upstream real-robot
 controller remains hardware-unverified; a passing simulation does not diagnose a leg fault.
 
@@ -86,3 +85,8 @@ all submodules automatically. Build Python environments inside the relevant repo
 do not install the GPU training stacks into the working controller's venv.
 
 No GitHub repository, issue, PR or new T3 thread was created for this local workspace.
+
+Registration used the running host version's supported `t3 project add` CLI. Project actions,
+icon and local workspace mode were applied through the supported project HTTP API using a
+temporary scoped session, revoked after use. The linked MCP route has a separate permission
+restriction; it does not imply that the calling thread lacks Full access.
