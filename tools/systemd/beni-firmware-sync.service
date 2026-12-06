@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily Mondo Beni firmware watcher and local archiver
+
+[Service]
+Type=oneshot
+# Do NOT set PrivateTmp=yes on lxso3: it breaks ssh to lxso1 (/etc/ssh ownership check).
+ExecStart=/home/saphid/projects/beni-lab/tools/run_beni_firmware_sync.sh
+TimeoutStartSec=1800
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+UMask=0077
