@@ -51,6 +51,7 @@ TOPIC_TRACKING_TARGET_DATA = "device/data/tracking/target_data"
 TOPIC_VT_PERF_DATA = "device/data/vt/perf_data"
 TOPIC_VOICE_LANGUAGE = "device/status/capability/voice_language"
 TOPIC_HMS_ACTIVE_SNAPSHOT = "device/status/hms/active_snapshot"
+TOPIC_HMS_EVENT_BROADCAST = "device/status/hms/event_broadcast"
 
 
 # ---------------------------------------------------------------------------
@@ -174,7 +175,7 @@ HMS_MODULES: dict[int, str] = {
     0xF00A: "upgrade",
 }
 
-# Key fault code names from /md/etc/hms/fault_lookup.json (subset of most common codes)
+# Key fault code names from /md/etc/hms/fault_lookup.json + Mondo Beni-SDK HMS table
 HMS_FAULT_NAMES: dict[int, str] = {
     0xF0010001: "storage_low",
     0xF0010002: "sd_low",
@@ -201,6 +202,15 @@ HMS_FAULT_NAMES: dict[int, str] = {
     0xF0030206: "pnc_total_current_overload",
     0xF0030301: "pnc_depth_offline",
     0xF0030401: "pnc_fall_overtilt",
+    0xF0030402: "pnc_rc_lost",
+    0xF0030403: "pnc_flip_failed",
+    0xF0031001: "pnc_gimbal_homing_timeout",
+    0xF0031002: "pnc_joint_reset_failed",
+    0xF0031003: "pnc_recover_failed",
+    0xF0031004: "pnc_wheel_check_failed",
+    0xF0031005: "pnc_unactivated_stand_limit",
+    0xF0031006: "pnc_payload_overload",
+    0xF0031007: "pnc_joint_reset_verification_failed",
     0xF0040001: "pack_ovp",
     0xF0040002: "pack_uvp",
     0xF0040003: "pack_ocp",
@@ -211,12 +221,143 @@ HMS_FAULT_NAMES: dict[int, str] = {
     0xF0040008: "chgic_comm_err",
     0xF0040009: "pack_health_low",
     0xF004000A: "pack_permanent_failure",
+    0xF0080001: "obstacle_avoidance_speed_exceeded",
+    0xF0080002: "obstacle_avoidance_low_light",
+    0xF0080003: "obstacle_avoidance_software_data_error",
+    0xF0080004: "collision_detected",
+    0xF0080005: "jump_auto_low_light",
+    0xF0080006: "obstacle_avoidance_stereo_calibration_abnormal",
+    0xF0080007: "obstacle_avoidance_pitch_command_exceeded",
+    0xF008000C: "obstacle_avoidance_grass_environment_hint",
     0xF0090001: "main_camera_unavailable",
     0xF0090002: "lens_soiling_detected",
     0xF0090003: "soiling_detection_unavailable",
     0xF0090004: "otp_calibration_files_missing",
     0xF00A0001: "firmware_version_mismatch",
+    0xF00A0002: "upgrade_in_progress",
 }
+
+HMS_RECOVERY_HINTS: dict[str, str] = {
+    "info": "Informational: no action needed.",
+    "auto": "Clears automatically once resolved; restart robot if persistent.",
+    "confirm": "Requires explicit acknowledgment to clear.",
+    "user": "Requires fixing the underlying hardware/storage condition, then clearing.",
+}
+
+_HMS_FW_INSTANCE_PARTS: dict[int, str] = {
+    0x0200: "hip motor",
+    0x0201: "knee motor",
+    0x0202: "wheel motor",
+    0x023F: "gimbal motor",
+    0x0300: "X5 main controller",
+    0x0301: "A350 vision SoC",
+    0x0500: "power board (PMU)",
+    0x0701: "remote UWB radio",
+    0x0702: "remote MCU",
+    0x0A00: "battery BMS",
+}
+_HMS_IMU_INSTANCE_PARTS: dict[int, str] = {0: "gimbal", 1: "body"}
+
+# (recovery_kind, English summary, optional instance->component map)
+# Cross-checked against Mondo-Robotics/Beni-SDK hms-fault-codes.en.md and lukaville/nebi (Apache-2.0).
+HMS_FAULT_CATALOG: dict[int, tuple[str, str, dict[int, str] | None]] = {
+    0xF0010001: ("info", "Internal storage running low.", None),
+    0xF0010002: ("info", "SD card running low.", None),
+    0xF0010003: ("auto", "Storage mounted over USB; some functions paused.", None),
+    0xF0010004: ("auto", "Charging cable plugged in; standing up blocked.", None),
+    0xF0010005: ("auto", "Battery under 25%; jumps restricted.", None),
+    0xF0010006: ("auto", "Battery under 10%; driving restricted.", None),
+    0xF0010007: ("user", "Available space on active storage below 1 GiB.", None),
+    0xF0010008: ("auto", "SD card removed during recording.", None),
+    0xF0010009: ("info", "Robot is powering off.", None),
+    0xF0010010: ("auto", "Cooling fan fault.", None),
+    0xF0010011: ("auto", "System over-temperature.", None),
+    0xF0010012: ("auto", "Log export in progress.", None),
+    0xF0020001: ("auto", "Video link weak.", None),
+    0xF0020002: ("auto", "Video link interference.", None),
+    0xF0020003: ("auto", "Video link failed (no liveview data).", None),
+    0xF0030101: ("info", "Orientation sensor (IMU) offline.", _HMS_IMU_INSTANCE_PARTS),
+    0xF0030102: ("info", "Orientation sensor (IMU) data abnormal.", _HMS_IMU_INSTANCE_PARTS),
+    0xF0030201: ("info", "Motor offline.", None),
+    0xF0030202: ("info", "Motor over-temperature.", None),
+    0xF0030203: ("info", "Motor/joint stalled or blocked.", {6: "gimbal"}),
+    0xF0030204: ("info", "Motor hardware fault.", None),
+    0xF0030205: ("info", "Motor overcurrent during stand-up.", None),
+    0xF0030206: ("info", "Total motor current overload.", None),
+    0xF0030301: ("auto", "Depth camera timeout (no depth frames).", None),
+    0xF0030401: ("info", "Robot tipped over / overtilt.", None),
+    0xF0030402: ("info", "Control stream interrupted (ctrl_cmd lost).", None),
+    0xF0030403: ("info", "Flip failed (abnormal attitude).", None),
+    0xF0031001: ("confirm", "Gimbal could not return home.", None),
+    0xF0031002: ("user", "Legs could not return home.", None),
+    0xF0031003: ("user", "Stand-up failed; fold robot flat and free legs.", None),
+    0xF0031004: ("info", "Wheel fault.", None),
+    0xF0031005: ("user", "Robot is not activated.", None),
+    0xF0031006: ("info", "Abnormal device inertia (check top payload).", None),
+    0xF0031007: ("confirm", "Legs could not return home; retry on flat ground.", None),
+    0xF0040001: ("auto", "Battery over-voltage protection (OVP).", None),
+    0xF0040002: ("auto", "Battery under-voltage protection (UVP).", None),
+    0xF0040003: ("auto", "Battery over-current protection (OCP).", None),
+    0xF0040004: ("auto", "Battery over-temperature protection (OTP).", None),
+    0xF0040005: ("auto", "Battery low-temperature protection (LTP).", None),
+    0xF0040006: ("auto", "Battery short-circuit protection (SCP).", None),
+    0xF0040007: ("auto", "BMS communication error.", None),
+    0xF0040008: ("auto", "Charger IC communication error.", None),
+    0xF0040009: ("info", "Battery health low.", None),
+    0xF004000A: ("user", "Battery permanent failure.", None),
+    0xF0080001: ("auto", "Obstacle avoidance limited at current speed.", None),
+    0xF0080002: ("auto", "Obstacle avoidance limited in low light.", None),
+    0xF0080003: ("auto", "Obstacle avoidance unavailable.", None),
+    0xF0080004: ("auto", "Bump detected.", None),
+    0xF0080005: ("auto", "Too dark for automatic stair climbing.", None),
+    0xF0080006: ("auto", "Obstacle avoidance & auto-jump disabled: stereo calibration abnormal.", None),
+    0xF0080007: ("auto", "Obstacle avoidance limited while pitched.", None),
+    0xF008000C: ("info", "Obstacle avoidance restricting driving.", None),
+    0xF0090001: ("auto", "Main camera unavailable.", None),
+    0xF0090002: ("auto", "Lens soiling/fog detected.", None),
+    0xF0090003: ("auto", "Soiling detection unavailable.", None),
+    0xF0090004: ("auto", "Camera OTP calibration files missing.", None),
+    0xF00A0001: ("confirm", "Firmware version mismatch across modules.", _HMS_FW_INSTANCE_PARTS),
+    0xF00A0002: ("auto", "Firmware upgrade in progress.", None),
+}
+
+# Verified from V26.10.28.04 md_hmsd @ 0xbb608 & hmsctl @ 0x2694c / 0x27848 (1-based)
+HMS_EVENT_KINDS: dict[int, str] = {
+    0: "INVALID",
+    1: "ASSERT",
+    2: "CLEAR",
+    3: "UPDATE",
+}
+
+# Verified from V26.10.28.04 hmsctl @ 0x26a30 (1-based)
+HMS_EVENT_ORIGINS: dict[int, str] = {
+    0: "INVALID",
+    1: "LIVE",
+    2: "RESYNC",
+    3: "LEASE_EXPIRE",
+}
+
+
+def describe_hms_fault(fault_code: int, instance_id: int = 0) -> dict[str, str]:
+    """Return recovery kind, plain-English summary, and hint for an HMS fault code."""
+    code = fault_code & 0xFFFFFFFF
+    entry = HMS_FAULT_CATALOG.get(code)
+    if entry is None:
+        mod_prefix = (code >> 16) & 0xFFFF
+        mod_name = HMS_MODULES.get(mod_prefix, f"0x{mod_prefix:04X}")
+        return {
+            "recovery": "",
+            "summary": f"Unknown {mod_name} fault 0x{code:08X}",
+            "recovery_hint": "",
+        }
+    recovery, summary, parts = entry
+    if parts and instance_id in parts:
+        summary = f"{summary} ({parts[instance_id]})"
+    return {
+        "recovery": recovery,
+        "summary": summary,
+        "recovery_hint": HMS_RECOVERY_HINTS.get(recovery, ""),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1404,6 +1545,7 @@ def decode_hms_active_snapshot(plaintext: bytes, *, allow_truncated: bool = Fals
         sev = severities[i] if i < len(severities) else 0
         first_ts = first_assert_ts[i] if i < len(first_assert_ts) else 0
         last_ts = last_update_ts[i] if i < len(last_update_ts) else 0
+        desc = describe_hms_fault(fcode, inst_id)
         faults.append(
             {
                 "module_id": mod_id,
@@ -1415,6 +1557,9 @@ def decode_hms_active_snapshot(plaintext: bytes, *, allow_truncated: bool = Fals
                 "instance_id": inst_id,
                 "severity": sev,
                 "severity_name": _enum_name(HMS_SEVERITIES, sev),
+                "recovery": desc["recovery"],
+                "summary": desc["summary"],
+                "recovery_hint": desc["recovery_hint"],
                 "first_assert_ts": first_ts,
                 "last_update_ts": last_ts,
             }
@@ -1451,6 +1596,89 @@ def decode_hms_active_snapshot(plaintext: bytes, *, allow_truncated: bool = Fals
     )
 
 
+def decode_hms_event_broadcast(plaintext: bytes, *, allow_truncated: bool = False) -> dict[str, Any]:
+    """Decode `md.protocol.status.HmsEventBroadcast` (`device/status/hms/event_broadcast`)."""
+    header, body, outer_trunc, unk_outer, trunc_info = _unwrap_envelope(
+        plaintext, allow_truncated=allow_truncated
+    )
+    fields, inner_trunc = pb_parse_fields(body, allow_truncated=allow_truncated)
+
+    offset = 0
+    module_id = 0
+    fault_code = 0
+    instance_id = 0
+    kind = 0
+    severity = 0
+    timestamp_ms = 0
+    daemon_instance_id = 0
+    state_revision = 0
+    origin = 0
+    recovery_state = 0
+    unk: list[dict[str, Any]] = []
+
+    for fnum, wtype, val in fields:
+        if fnum == 1 and wtype == 0:
+            offset = int(val)
+        elif fnum == 2 and wtype == 0:
+            module_id = int(val)
+        elif fnum == 3 and wtype == 0:
+            fault_code = int(val)
+        elif fnum == 4 and wtype == 0:
+            instance_id = int(val)
+        elif fnum == 5 and wtype == 0:
+            kind = int(val)
+        elif fnum == 6 and wtype == 0:
+            severity = int(val)
+        elif fnum == 7 and wtype == 0:
+            timestamp_ms = int(val)
+        elif fnum == 8 and wtype == 0:
+            daemon_instance_id = int(val)
+        elif fnum == 9 and wtype == 0:
+            state_revision = int(val)
+        elif fnum == 10 and wtype == 0:
+            origin = int(val)
+        elif fnum == 11 and wtype == 0:
+            recovery_state = int(val)
+        else:
+            unk.append(_unknown_field_record(fnum, wtype, val))
+
+    desc = describe_hms_fault(fault_code, instance_id)
+    data: dict[str, Any] = {
+        "offset": offset,
+        "module_id": module_id,
+        "module_id_hex": f"0x{module_id:04X}",
+        "module_name": _enum_name(HMS_MODULES, module_id),
+        "fault_code": fault_code,
+        "fault_code_hex": f"0x{fault_code:08X}",
+        "fault_name": HMS_FAULT_NAMES.get(fault_code, f"UNKNOWN(0x{fault_code:08X})"),
+        "instance_id": instance_id,
+        "kind": kind,
+        "kind_name": _enum_name(HMS_EVENT_KINDS, kind),
+        "severity": severity,
+        "severity_name": _enum_name(HMS_SEVERITIES, severity),
+        "recovery": desc["recovery"],
+        "summary": desc["summary"],
+        "recovery_hint": desc["recovery_hint"],
+        "timestamp_ms": timestamp_ms,
+        "daemon_instance_id": daemon_instance_id,
+        "state_revision": state_revision,
+        "origin": origin,
+        "origin_name": _enum_name(HMS_EVENT_ORIGINS, origin),
+        "recovery_state": recovery_state,
+        "recovery_state_name": _enum_name(HMS_RECOVERY_STATES, recovery_state),
+    }
+    return _build_result(
+        TOPIC_HMS_EVENT_BROADCAST,
+        "md.protocol.status.HmsEventBroadcast",
+        header,
+        data,
+        outer_trunc or inner_trunc,
+        unk_outer,
+        unk,
+        trunc_info,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Dispatcher & Registry
 # ---------------------------------------------------------------------------
@@ -1469,6 +1697,7 @@ TOPIC_DECODERS: dict[str, Callable[..., dict[str, Any]]] = {
     TOPIC_VT_PERF_DATA: decode_vt_perf_data,
     TOPIC_VOICE_LANGUAGE: decode_voice_language_status,
     TOPIC_HMS_ACTIVE_SNAPSHOT: decode_hms_active_snapshot,
+    TOPIC_HMS_EVENT_BROADCAST: decode_hms_event_broadcast,
 }
 
 SUPPORTED_TOPICS: tuple[str, ...] = tuple(TOPIC_DECODERS.keys())
@@ -1633,6 +1862,13 @@ def format_summary(topic: str, decoded: dict[str, Any]) -> str:
             return f"{head} faults=[{brief}]{trunc_suffix}"
         return head + trunc_suffix
 
+    if canon == TOPIC_HMS_EVENT_BROADCAST:
+        return (
+            f"{d.get('kind_name', '?')} {d.get('fault_name', d.get('fault_code_hex', '?'))}"
+            f":{d.get('severity_name', '?')} inst={d.get('instance_id', 0)} "
+            f"rev={d.get('state_revision', 0)} ({d.get('summary', '')}){trunc_suffix}"
+        )
+
     return json.dumps(d, sort_keys=True) + trunc_suffix
 
 
@@ -1694,13 +1930,36 @@ def run_selftest() -> int:
         except Exception as exc:
             failures.append(f"{topic} (prefix): {exc}")
 
-    # Synthetic HMS active snapshot (empty READY snapshot + 1 active fault)
+    # Synthetic HMS active snapshot (empty READY snapshot)
     hms_empty = bytes.fromhex("120458026000")  # recovery_state=2 (READY), ret_code=0
     hms_dec = decode_telemetry(TOPIC_HMS_ACTIVE_SNAPSHOT, hms_empty)
     if hms_dec is None or hms_dec["data"]["recovery_state_name"] != "READY":
         failures.append("hms/active_snapshot: failed empty snapshot check")
     else:
         print(f"[PASS] {TOPIC_HMS_ACTIVE_SNAPSHOT}: {format_summary(TOPIC_HMS_ACTIVE_SNAPSHOT, hms_dec)}")
+
+    # Synthetic HMS event broadcast (kind=1 ASSERT, origin=1 LIVE, 0xF0030101 body IMU)
+    hms_evt_inner = (
+        b"\x08\x01"                          # offset=1
+        b"\x10\x83\xe0\x03"                  # module_id=0xF003
+        b"\x18\x81\x82\x8c\x80\x0f"          # fault_code=0xF0030101
+        b"\x20\x01"                          # instance_id=1 (body)
+        b"\x28\x01"                          # kind=1 (ASSERT)
+        b"\x30\x03"                          # severity=3 (Fatal)
+        b"\x50\x01"                          # origin=1 (LIVE)
+        b"\x58\x02"                          # recovery_state=2 (READY)
+    )
+    hms_evt = bytes([0x12, len(hms_evt_inner)]) + hms_evt_inner
+    hms_evt_dec = decode_telemetry(TOPIC_HMS_EVENT_BROADCAST, hms_evt)
+    if (
+        hms_evt_dec is None
+        or hms_evt_dec["data"]["kind_name"] != "ASSERT"
+        or hms_evt_dec["data"]["origin_name"] != "LIVE"
+        or hms_evt_dec["data"]["fault_name"] != "pnc_imu_offline"
+    ):
+        failures.append("hms/event_broadcast: failed synthetic event check")
+    else:
+        print(f"[PASS] {TOPIC_HMS_EVENT_BROADCAST}: {format_summary(TOPIC_HMS_EVENT_BROADCAST, hms_evt_dec)}")
 
     # Unsupported topic returns None
     if decode_telemetry("device/status/unknown/topic", b"\x12\x00") is not None:

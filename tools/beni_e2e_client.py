@@ -37,6 +37,8 @@ import ctypes.util
 from dataclasses import dataclass, field
 import hashlib
 import hmac
+import http.client
+import ipaddress
 import json
 import math
 import os
@@ -84,6 +86,81 @@ TOPIC_GET_PARTITION_SIZE_REQ = "app/cmd/common/get_partition_size_req"
 TOPIC_GET_PARTITION_SIZE_RSP = "device/cmd/common/get_partition_size_rsp"
 TOPIC_GET_MODULE_VERSION_REQ = "app/cmd/common/get_module_version_req"
 TOPIC_GET_MODULE_VERSION_RSP = "device/cmd/common/get_module_version_rsp"
+TOPIC_ROBOT_SN_REQ = "app/cmd/robot/sn_req"
+TOPIC_ROBOT_SN_RSP = "device/cmd/robot/sn_rsp"
+TOPIC_CORE_BOARD_SN_REQ = "app/cmd/security/core_board_sn_req"
+TOPIC_CORE_BOARD_SN_RSP = "device/cmd/security/core_board_sn_rsp"
+TOPIC_ACTIVATION_STATE_REQ = "app/cmd/security/device_activation_state_req"
+TOPIC_ACTIVATION_STATE_RSP = "device/cmd/security/device_activation_state_rsp"
+TOPIC_LOCAL_TLS_IDENTITY_REQ = "app/cmd/security/local_tls_identity_req"
+TOPIC_LOCAL_TLS_IDENTITY_RSP = "device/cmd/security/local_tls_identity_rsp"
+TOPIC_GET_PARAMETER_REQ = "app/cmd/common/get_parameter_req"
+TOPIC_GET_PARAMETER_RSP = "device/cmd/common/get_parameter_rsp"
+TOPIC_CAP_HW_SNAPSHOT_REQ = "app/cmd/capability/hardware_snapshot_req"
+TOPIC_CAP_HW_SNAPSHOT_RSP = "device/cmd/capability/hardware_snapshot_rsp"
+TOPIC_CAP_SW_SNAPSHOT_REQ = "app/cmd/capability/software_snapshot_req"
+TOPIC_CAP_SW_SNAPSHOT_RSP = "device/cmd/capability/software_snapshot_rsp"
+TOPIC_PING_REQ = "app/cmd/common/ping_req"
+TOPIC_PING_RSP = "device/cmd/common/ping_rsp"
+TOPIC_HMS_ACTIVE_SNAPSHOT = "device/status/hms/active_snapshot"
+
+CONFIG_AGENT_DEFAULT_HOST = "192.168.7.1"
+CONFIG_AGENT_DEFAULT_PORT = 8010
+CONFIG_AGENT_MAX_BODY_BYTES = 65536
+PING_DATA_WIRE_LEN = 16
+DEFAULT_MODULE_SENDER = 0x0600
+
+_HOSTNAME_RE = re.compile(r"\A[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\Z")
+
+# Exact 23 whitelisted param_center keys readable via common/get_parameter_req
+# (verified from V26.10.28.04 md_sys @ 0x56eae8 & 0x56e738).
+PARAM_CENTER_CATALOG: dict[tuple[int, int], tuple[str, int]] = {
+    (1, 1): ("md_sys.device.activate_state", 2),
+    (1, 2): ("md_sys.device.custom_name", 12),
+    (1, 5): ("md_sys.rc.tracking_view_rotation", 11),
+    (1, 6): ("md_sys.rc.circle_dir_rotation", 11),
+    (1, 11): ("md_sys.rc.stick_sens_left", 2),
+    (1, 12): ("md_sys.rc.stick_sens_forward", 2),
+    (2, 1): ("camera.zoom_data", 5),
+    (2, 2): ("camera.pro_mode", 5),
+    (2, 3): ("camera.record_profile_id", 5),
+    (2, 4): ("camera.eis_level", 5),
+    (2, 5): ("camera.eis_horizon_lock", 5),
+    (2, 6): ("camera.transmission_mode", 5),
+    (2, 7): ("camera.pro_shutter_idx", 5),
+    (2, 8): ("camera.pro_iso_idx", 5),
+    (2, 9): ("camera.pro_ev_idx", 5),
+    (2, 10): ("camera.pro_wb_idx", 5),
+    (2, 11): ("camera.fov_index", 5),
+    (2, 12): ("camera.distortion_index", 5),
+    (2, 13): ("camera.timelapse_index", 5),
+    (2, 14): ("camera.pre_record_index", 5),
+    (2, 15): ("camera.beauty_index", 5),
+    (2, 16): ("camera.loop_record_index", 5),
+    (2, 17): ("camera.record_audio_enabled", 5),
+}
+
+# Core onboard lz110 V1 module host IDs from md_upgrade_config.LZ110.toml.
+LZ110_CORE_MODULES: tuple[tuple[int, str], ...] = (
+    (0x0300, "X5Core"),
+    (0x0301, "A350"),
+    (0x0500, "PMU"),
+    (0x0A00, "BatteryOS_NB401"),
+    (0x0200, "ESC_Hip"),
+    (0x0201, "ESC_Knee"),
+    (0x0202, "ESC_Wheel"),
+    (0x023F, "ESC_Gimbal"),
+)
+
+ACTIVATION_STATES: dict[int, str] = {
+    0: "inactive",
+    1: "active",
+}
+
+VOICE_LANGUAGE_BITS: dict[int, str] = {
+    0: "zh-CN",
+    1: "en-US",
+}
 
 MAX_COUNTER = 0xFFFFFFFE         # Conservative cap strictly below 2^32 - 1
 MAX_PLAINTEXT_BYTES = 0x1000000  # 16 MiB cap from md_netmanager
@@ -1156,6 +1233,20 @@ def _format_version_quad(raw: bytes) -> str:
     return _safe_ascii_or_hex(raw)
 
 
+def _format_module_version_quad(raw: bytes, receiver: int | None = None) -> str:
+    """Format CommonGetModuleVersionRsp 4-byte LE [build, day, month, year] arrays.
+
+    Unlike CommonGetVersionRsp ([year, month, day, build]), module version quads
+    arrive in little-endian byte order. BatteryOS_NB401 (0x0A00) encodes its BMS
+    version as a little-endian uint16 in the first two bytes (e.g. 13000000 -> 0x0013).
+    """
+    if len(raw) == 4:
+        if receiver == 0x0A00:
+            return f"0x{struct.unpack('<H', raw[:2])[0]:04x}"
+        return f"{raw[3]:02d}.{raw[2]:02d}.{raw[1]:02d}.{raw[0]:02d}"
+    return _safe_ascii_or_hex(raw)
+
+
 def default_slot_for_partition(name: str) -> int:
     """Return default md_sys partition slot (1=A for A/B partitions, 0=NONE for singletons)."""
     return 1 if name in AB_PARTITIONS else 0
@@ -1259,24 +1350,35 @@ def decode_get_partition_size_rsp(buf: bytes) -> dict[str, Any]:
     return {"header": header, "data": data}
 
 
+def pb_parse_packed_varints(buf: bytes) -> list[int]:
+    """Decode a proto3 packed repeated varint byte string."""
+    vals: list[int] = []
+    pos = 0
+    n = len(buf)
+    while pos < n:
+        v, pos = decode_varint(buf, pos)
+        vals.append(v)
+    return vals
+
+
 def encode_get_module_version_req(
     seq_num: int, sender: int | None = None, receiver: int | None = None
 ) -> bytes:
-    inner = b""
-    if sender is not None:
-        if not (0 <= sender <= 0xFFFFFFFF):
-            raise MdTsError("sender must be uint32")
-        inner += pb_varint_field(1, sender)
-    if receiver is not None:
-        if not (0 <= receiver <= 0xFFFFFFFF):
-            raise MdTsError("receiver must be uint32")
-        inner += pb_varint_field(2, receiver)
+    """Encode CommonGetModuleVersionReq (md_videotrans 0x631140 requires both sender & receiver uint16)."""
+    resolved_sender = DEFAULT_MODULE_SENDER if sender is None else sender
+    if not isinstance(resolved_sender, int) or isinstance(resolved_sender, bool) or not (0 <= resolved_sender <= 0xFFFF):
+        raise MdTsError("sender must be uint16 (0..65535)")
+    if not isinstance(receiver, int) or isinstance(receiver, bool) or not (0 <= receiver <= 0xFFFF):
+        raise MdTsError("receiver must be uint16 (0..65535)")
+    inner = pb_varint_field(1, resolved_sender) + pb_varint_field(2, receiver)
     return pb_bytes_field(1, _wire_header(seq_num)) + pb_bytes_field(2, inner)
 
 
 def decode_get_module_version_rsp(buf: bytes) -> dict[str, Any]:
     header: dict[str, int] = {"seq_num": 0}
     data: dict[str, Any] = {}
+    raw_loader: bytes | None = None
+    raw_firmware: bytes | None = None
     for fnum, wtype, val in pb_parse_fields(buf):
         if fnum == 1 and wtype == 2:
             header = _decode_wire_header(val)
@@ -1295,14 +1397,406 @@ def decode_get_module_version_rsp(buf: bytes) -> dict[str, Any]:
                 elif df == 6 and dw == 2:
                     data["hardware_version"] = _safe_ascii_or_hex(dv)
                 elif df == 7 and dw == 2:
-                    data["loader_version"] = _format_version_quad(dv)
-                    data["loader_version_hex"] = dv.hex()
+                    raw_loader = dv
                 elif df == 8 and dw == 2:
-                    data["firmware_version"] = _format_version_quad(dv)
-                    data["firmware_version_hex"] = dv.hex()
+                    raw_firmware = dv
                 elif df == 9 and dw == 0:
                     data["is_mass_product"] = dv
+    receiver = data.get("receiver")
+    if raw_loader is not None:
+        data["loader_version"] = _format_module_version_quad(raw_loader, receiver)
+        data["loader_version_hex"] = raw_loader.hex()
+    if raw_firmware is not None:
+        data["firmware_version"] = _format_module_version_quad(raw_firmware, receiver)
+        data["firmware_version_hex"] = raw_firmware.hex()
     return {"header": header, "data": data}
+
+
+def _check_uint8(value: int, name: str) -> int:
+    if not isinstance(value, int) or isinstance(value, bool) or not (0 <= value <= 255):
+        raise MdTsError(f"{name} must be uint8 (0..255)")
+    return value
+
+
+def encode_robot_sn_req(seq_num: int, sn_type: int = 0) -> bytes:
+    """Encode RobotSnReq (sn_type is proto3 optional u8 and must always be on wire)."""
+    inner = pb_varint_field(1, _check_uint8(sn_type, "sn_type"))
+    return pb_bytes_field(1, _wire_header(seq_num)) + pb_bytes_field(2, inner)
+
+
+def decode_robot_sn_rsp(buf: bytes) -> dict[str, Any]:
+    header: dict[str, int] = {"seq_num": 0}
+    data: dict[str, Any] = {}
+    raw_sn: bytes | None = None
+    for fnum, wtype, val in pb_parse_fields(buf):
+        if fnum == 1 and wtype == 2:
+            header = _decode_wire_header(val)
+        elif fnum == 2 and wtype == 2:
+            for df, dw, dv in pb_parse_fields(val):
+                if df == 1 and dw == 0:
+                    data["sn_type"] = dv
+                elif df == 2 and dw == 0:
+                    data["lens"] = dv
+                elif df == 3 and dw == 2:
+                    raw_sn = dv
+    if raw_sn is not None:
+        lens = data.get("lens")
+        sliced = raw_sn[:lens] if isinstance(lens, int) and 0 <= lens <= len(raw_sn) else raw_sn
+        data["sn"] = _safe_ascii_or_hex(sliced) if sliced else ""
+        data["sn_raw_len"] = len(raw_sn)
+    return {"header": header, "data": data}
+
+
+def encode_core_board_sn_req(seq_num: int) -> bytes:
+    return pb_bytes_field(1, _wire_header(seq_num)) + pb_bytes_field(2, b"")
+
+
+def decode_core_board_sn_rsp(buf: bytes) -> dict[str, Any]:
+    header: dict[str, int] = {"seq_num": 0}
+    data: dict[str, Any] = {}
+    for fnum, wtype, val in pb_parse_fields(buf):
+        if fnum == 1 and wtype == 2:
+            header = _decode_wire_header(val)
+        elif fnum == 2 and wtype == 2:
+            for df, dw, dv in pb_parse_fields(val):
+                if df == 1 and dw == 0:
+                    data["ret_code"] = dv
+                elif df == 2 and dw == 2:
+                    data["core_board_sn"] = _safe_ascii_or_hex(dv)
+                    data["core_board_sn_hex"] = dv.hex()
+    return {"header": header, "data": data}
+
+
+def encode_activation_state_req(seq_num: int) -> bytes:
+    return pb_bytes_field(1, _wire_header(seq_num)) + pb_bytes_field(2, b"")
+
+
+def decode_activation_state_rsp(buf: bytes) -> dict[str, Any]:
+    header: dict[str, int] = {"seq_num": 0}
+    data: dict[str, Any] = {}
+    for fnum, wtype, val in pb_parse_fields(buf):
+        if fnum == 1 and wtype == 2:
+            header = _decode_wire_header(val)
+        elif fnum == 2 and wtype == 2:
+            for df, dw, dv in pb_parse_fields(val):
+                if df == 1 and dw == 0:
+                    data["ret_code"] = dv
+                elif df == 2 and dw == 0:
+                    data["state"] = dv
+                    data["state_name"] = ACTIVATION_STATES.get(dv, f"unknown({dv})")
+                elif df == 3 and dw == 0:
+                    data["state_changed_at"] = dv
+    return {"header": header, "data": data}
+
+
+def encode_local_tls_identity_req(seq_num: int) -> bytes:
+    return pb_bytes_field(1, _wire_header(seq_num)) + pb_bytes_field(2, b"")
+
+
+def decode_local_tls_identity_rsp(buf: bytes, *, include_pem: bool = False) -> dict[str, Any]:
+    header: dict[str, int] = {"seq_num": 0}
+    data: dict[str, Any] = {}
+    raw_chain: bytes | None = None
+    for fnum, wtype, val in pb_parse_fields(buf):
+        if fnum == 1 and wtype == 2:
+            header = _decode_wire_header(val)
+        elif fnum == 2 and wtype == 2:
+            for df, dw, dv in pb_parse_fields(val):
+                if df == 1 and dw == 0:
+                    data["ret_code"] = dv
+                elif df == 2 and dw == 2:
+                    data["device_sn"] = _safe_ascii_or_hex(dv)
+                elif df == 3 and dw == 0:
+                    data["chain_len"] = dv
+                elif df == 4 and dw == 2:
+                    raw_chain = dv
+    if raw_chain is not None:
+        clen = data.get("chain_len")
+        pem_bytes = raw_chain[:clen] if isinstance(clen, int) and 0 <= clen <= len(raw_chain) else raw_chain.rstrip(b"\x00")
+        pem_text = pem_bytes.decode("utf-8", errors="replace")
+        data["chain_pem_sha256"] = hashlib.sha256(pem_bytes).hexdigest()
+        data["cert_count"] = pem_text.count("-----BEGIN CERTIFICATE-----")
+        if include_pem:
+            data["chain_pem"] = pem_text
+    return {"header": header, "data": data}
+
+
+def encode_get_parameter_req(seq_num: int, category: int, parameter_id: int) -> bytes:
+    """Encode CommonGetParameterReq (both category & parameter_id required on wire)."""
+    inner = (
+        pb_varint_field(1, _check_uint8(category, "category"))
+        + pb_varint_field(2, _check_uint8(parameter_id, "parameter_id"))
+    )
+    return pb_bytes_field(1, _wire_header(seq_num)) + pb_bytes_field(2, inner)
+
+
+def decode_get_parameter_rsp(buf: bytes) -> dict[str, Any]:
+    header: dict[str, int] = {"seq_num": 0}
+    data: dict[str, Any] = {}
+    raw_val: bytes | None = None
+    for fnum, wtype, val in pb_parse_fields(buf):
+        if fnum == 1 and wtype == 2:
+            header = _decode_wire_header(val)
+        elif fnum == 2 and wtype == 2:
+            for df, dw, dv in pb_parse_fields(val):
+                if df == 1 and dw == 0:
+                    data["return_code"] = dv
+                elif df == 2 and dw == 0:
+                    data["category"] = dv
+                elif df == 3 and dw == 0:
+                    data["parameter_id"] = dv
+                elif df == 4 and dw == 0:
+                    data["type"] = dv
+                elif df == 5 and dw == 0:
+                    data["len"] = dv
+                elif df == 6 and dw == 2:
+                    raw_val = dv
+    cat = data.get("category")
+    pid = data.get("parameter_id")
+    if isinstance(cat, int) and isinstance(pid, int):
+        entry = PARAM_CENTER_CATALOG.get((cat, pid))
+        if entry is not None:
+            data["param_key"] = entry[0]
+    if raw_val is not None:
+        vlen = data.get("len")
+        sliced = raw_val[:vlen] if isinstance(vlen, int) and 0 <= vlen <= len(raw_val) else raw_val
+        data["value_hex"] = sliced.hex()
+        ptype = data.get("type")
+        if ptype == 2 and len(sliced) >= 1:
+            data["value"] = sliced[0]
+        elif ptype == 5 and len(sliced) >= 4:
+            data["value"] = struct.unpack("<I", sliced[:4])[0]
+        elif ptype in (11, 12):
+            data["value"] = sliced.rstrip(b"\x00").decode("utf-8", errors="replace")
+        else:
+            data["value"] = _safe_ascii_or_hex(sliced) if sliced else ""
+    return {"header": header, "data": data}
+
+
+def _decode_fraction(buf: bytes) -> dict[str, int]:
+    num = 0
+    den = 0
+    for fnum, wtype, val in pb_parse_fields(buf):
+        if fnum == 1 and wtype == 0:
+            num = int(val)
+        elif fnum == 2 and wtype == 0:
+            den = int(val)
+    return {"numerator": num, "denominator": den}
+
+
+def encode_hardware_snapshot_req(seq_num: int) -> bytes:
+    return pb_bytes_field(1, _wire_header(seq_num)) + pb_bytes_field(2, b"")
+
+
+def decode_hardware_snapshot_rsp(buf: bytes) -> dict[str, Any]:
+    header: dict[str, int] = {"seq_num": 0}
+    data: dict[str, Any] = {}
+    for fnum, wtype, val in pb_parse_fields(buf):
+        if fnum == 1 and wtype == 2:
+            header = _decode_wire_header(val)
+        elif fnum == 2 and wtype == 2:
+            for df, dw, dv in pb_parse_fields(val):
+                if df == 1 and dw == 0:
+                    data["ret_code"] = dv
+                elif df == 2 and dw == 2:
+                    cap_ver = 0
+                    profiles: list[dict[str, Any]] = []
+                    for cf, cw, cv in pb_parse_fields(dv):
+                        if cf == 1 and cw == 0:
+                            cap_ver = int(cv)
+                        elif cf == 2 and cw == 2:
+                            for pf, pw, pv in pb_parse_fields(cv):
+                                if pf == 2 and pw == 2:
+                                    prof: dict[str, Any] = {}
+                                    for rf, rw, rv in pb_parse_fields(pv):
+                                        if rf == 1 and rw == 0:
+                                            prof["profile_id"] = int(rv)
+                                        elif rf == 2 and rw == 2:
+                                            prof["resolution_text"] = _safe_ascii_or_hex(rv)
+                                        elif rf == 3 and rw == 2:
+                                            prof["fps"] = _decode_fraction(rv)
+                                        elif rf == 4 and rw == 2:
+                                            prof["aspect_ratio"] = _decode_fraction(rv)
+                                        elif rf == 5 and rw == 2:
+                                            prof["transmit_aspect_ratio"] = _decode_fraction(rv)
+                                        elif rf == 6 and rw == 0:
+                                            prof["camera_mode"] = int(rv)
+                                        elif rf == 7 and rw == 2:
+                                            prof["playback_scale"] = _decode_fraction(rv)
+                                        elif rf == 8 and rw == 0:
+                                            prof["pre_record_supported"] = int(rv)
+                                    profiles.append(prof)
+                    data["camera_record_profiles"] = {
+                        "version": cap_ver,
+                        "count": len(profiles),
+                        "profiles": profiles,
+                    }
+                elif df == 3 and dw == 2:
+                    iso_ver = 0
+                    iso_vals: list[int] = []
+                    for cf, cw, cv in pb_parse_fields(dv):
+                        if cf == 1 and cw == 0:
+                            iso_ver = int(cv)
+                        elif cf == 2 and cw == 2:
+                            for ivf, ivw, ivv in pb_parse_fields(cv):
+                                if ivf == 1 and ivw == 0:
+                                    iso_vals.append(int(ivv))
+                                elif ivf == 1 and ivw == 2:
+                                    iso_vals.extend(pb_parse_packed_varints(ivv))
+                    data["camera_manual_iso"] = {"version": iso_ver, "values": iso_vals}
+    return {"header": header, "data": data}
+
+
+def _decode_version_only_msg(buf: bytes) -> int:
+    ver = 0
+    for fnum, wtype, val in pb_parse_fields(buf):
+        if fnum == 1 and wtype == 0:
+            ver = int(val)
+    return ver
+
+
+def encode_software_snapshot_req(seq_num: int) -> bytes:
+    return pb_bytes_field(1, _wire_header(seq_num)) + pb_bytes_field(2, b"")
+
+
+def decode_software_snapshot_rsp(buf: bytes) -> dict[str, Any]:
+    header: dict[str, int] = {"seq_num": 0}
+    data: dict[str, Any] = {}
+    for fnum, wtype, val in pb_parse_fields(buf):
+        if fnum == 1 and wtype == 2:
+            header = _decode_wire_header(val)
+        elif fnum == 2 and wtype == 2:
+            for df, dw, dv in pb_parse_fields(val):
+                if df == 1 and dw == 0:
+                    data["ret_code"] = dv
+                elif df == 2 and dw == 2:
+                    data["pitch_stick_version"] = _decode_version_only_msg(dv)
+                elif df == 3 and dw == 2:
+                    data["camera_capture_controls_version"] = _decode_version_only_msg(dv)
+                elif df == 4 and dw == 2:
+                    gcap: dict[str, Any] = {"games": []}
+                    for gf, gw, gv in pb_parse_fields(dv):
+                        if gf == 1 and gw == 0:
+                            gcap["version"] = int(gv)
+                        elif gf == 2 and gw == 0:
+                            gcap["catalog_hash"] = int(gv)
+                        elif gf == 3 and gw == 0:
+                            gcap["menu_version"] = int(gv)
+                        elif gf == 4 and gw == 0:
+                            gcap["max_announced"] = int(gv)
+                        elif gf == 5 and gw == 2:
+                            gs: dict[str, int] = {}
+                            for sf, sw, sv in pb_parse_fields(gv):
+                                if sf == 1 and sw == 0:
+                                    gs["game_id"] = int(sv)
+                                elif sf == 2 and sw == 0:
+                                    gs["flags"] = int(sv)
+                            gcap["games"].append(gs)
+                    data["games"] = gcap
+                elif df == 5 and dw == 2:
+                    data["camera_record_response_version"] = _decode_version_only_msg(dv)
+                elif df == 6 and dw == 2:
+                    data["local_http_version"] = _decode_version_only_msg(dv)
+                elif df == 7 and dw == 2:
+                    vl: dict[str, Any] = {}
+                    for vf, vw, vv in pb_parse_fields(dv):
+                        if vf == 1 and vw == 0:
+                            vl["version"] = int(vv)
+                        elif vf == 2 and vw == 0:
+                            mask = int(vv)
+                            vl["supported_mask"] = mask
+                            vl["supported_languages"] = [
+                                name for bit, name in sorted(VOICE_LANGUAGE_BITS.items()) if mask & (1 << bit)
+                            ]
+                    data["voice_language"] = vl
+                elif df == 8 and dw == 2:
+                    data["trajectory_replay_version"] = _decode_version_only_msg(dv)
+    return {"header": header, "data": data}
+
+
+def encode_ping_req(seq_num: int, ping_data: bytes) -> bytes:
+    """Encode CommonPingReq (md_videotrans enforces exact 16-byte ping_data)."""
+    if not isinstance(ping_data, (bytes, bytearray)) or len(ping_data) != PING_DATA_WIRE_LEN:
+        raise MdTsError(f"ping_data must be exact {PING_DATA_WIRE_LEN} bytes")
+    inner = pb_bytes_field(1, bytes(ping_data))
+    return pb_bytes_field(1, _wire_header(seq_num)) + pb_bytes_field(2, inner)
+
+
+def decode_ping_rsp(buf: bytes) -> dict[str, Any]:
+    header: dict[str, int] = {"seq_num": 0}
+    data: dict[str, Any] = {}
+    for fnum, wtype, val in pb_parse_fields(buf):
+        if fnum == 1 and wtype == 2:
+            header = _decode_wire_header(val)
+        elif fnum == 2 and wtype == 2:
+            for df, dw, dv in pb_parse_fields(val):
+                if df == 1 and dw == 0:
+                    data["ret_code"] = dv
+                elif df == 2 and dw == 2:
+                    data["ping_data_hex"] = dv.hex()
+    return {"header": header, "data": data}
+
+
+def _validate_http_host(host: str) -> str:
+    if (
+        not isinstance(host, str)
+        or not host
+        or "%" in host
+        or any(c.isspace() or ord(c) < 32 or ord(c) >= 127 for c in host)
+    ):
+        raise MdTsError(f"invalid host: {host!r}")
+    try:
+        ipaddress.ip_address(host)
+        return host
+    except ValueError:
+        pass
+    if not _HOSTNAME_RE.match(host) or len(host) > 253:
+        raise MdTsError(f"invalid host: {host!r}")
+    return host
+
+
+def probe_config_agent_health(
+    host: str = CONFIG_AGENT_DEFAULT_HOST,
+    port: int = CONFIG_AGENT_DEFAULT_PORT,
+    *,
+    timeout: float = 3.0,
+) -> dict[str, Any]:
+    """Read-only HTTP GET /config/v1/local/health against Beni's :8010 config_agent."""
+    clean_host = _validate_http_host(host)
+    if not isinstance(port, int) or isinstance(port, bool) or not (1 <= port <= 65535):
+        raise MdTsError(f"port must be 1..65535, got {port!r}")
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise MdTsError("timeout must be a finite positive number")
+
+    t0 = time.monotonic()
+    conn: http.client.HTTPConnection | None = None
+    try:
+        conn = http.client.HTTPConnection(clean_host, port, timeout=timeout)
+        conn.request("GET", "/config/v1/local/health", headers={"Connection": "close"})
+        resp = conn.getresponse()
+        raw = resp.read(CONFIG_AGENT_MAX_BODY_BYTES + 1)
+        if len(raw) > CONFIG_AGENT_MAX_BODY_BYTES:
+            raise MdTsError(f"config_agent response exceeded {CONFIG_AGENT_MAX_BODY_BYTES} bytes")
+        rtt_ms = round((time.monotonic() - t0) * 1000.0, 2)
+        text = raw.decode("utf-8", errors="replace")
+        body: Any
+        try:
+            body = json.loads(text)
+        except json.JSONDecodeError:
+            body = text
+        return {
+            "ok": resp.status == 200,
+            "host": clean_host,
+            "port": port,
+            "status": resp.status,
+            "rtt_ms": rtt_ms,
+            "body": body,
+        }
+    except (OSError, http.client.HTTPException) as exc:
+        raise MdTsError(f"config_agent HTTP probe failed ({clean_host}:{port}): {exc}") from exc
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 # ---------------------------------------------------------------------------
@@ -1671,6 +2165,195 @@ class BeniE2eClient:
             seq,
         )
 
+    def get_robot_sn(self, sn_type: int = 0) -> dict[str, Any]:
+        seq = self._next_seq()
+        return self._rpc(
+            TOPIC_ROBOT_SN_REQ,
+            TOPIC_ROBOT_SN_RSP,
+            encode_robot_sn_req(seq, sn_type=sn_type),
+            decode_robot_sn_rsp,
+            seq,
+        )
+
+    def get_core_board_sn(self) -> dict[str, Any]:
+        seq = self._next_seq()
+        return self._rpc(
+            TOPIC_CORE_BOARD_SN_REQ,
+            TOPIC_CORE_BOARD_SN_RSP,
+            encode_core_board_sn_req(seq),
+            decode_core_board_sn_rsp,
+            seq,
+        )
+
+    def get_activation_state(self) -> dict[str, Any]:
+        seq = self._next_seq()
+        return self._rpc(
+            TOPIC_ACTIVATION_STATE_REQ,
+            TOPIC_ACTIVATION_STATE_RSP,
+            encode_activation_state_req(seq),
+            decode_activation_state_rsp,
+            seq,
+        )
+
+    def get_local_tls_identity(self, *, include_pem: bool = False) -> dict[str, Any]:
+        seq = self._next_seq()
+        return self._rpc(
+            TOPIC_LOCAL_TLS_IDENTITY_REQ,
+            TOPIC_LOCAL_TLS_IDENTITY_RSP,
+            encode_local_tls_identity_req(seq),
+            lambda b: decode_local_tls_identity_rsp(b, include_pem=include_pem),
+            seq,
+        )
+
+    def get_parameter(self, category: int, parameter_id: int) -> dict[str, Any]:
+        seq = self._next_seq()
+        return self._rpc(
+            TOPIC_GET_PARAMETER_REQ,
+            TOPIC_GET_PARAMETER_RSP,
+            encode_get_parameter_req(seq, category, parameter_id),
+            decode_get_parameter_rsp,
+            seq,
+        )
+
+    def get_hardware_snapshot(self) -> dict[str, Any]:
+        seq = self._next_seq()
+        return self._rpc(
+            TOPIC_CAP_HW_SNAPSHOT_REQ,
+            TOPIC_CAP_HW_SNAPSHOT_RSP,
+            encode_hardware_snapshot_req(seq),
+            decode_hardware_snapshot_rsp,
+            seq,
+        )
+
+    def get_software_snapshot(self) -> dict[str, Any]:
+        seq = self._next_seq()
+        return self._rpc(
+            TOPIC_CAP_SW_SNAPSHOT_REQ,
+            TOPIC_CAP_SW_SNAPSHOT_RSP,
+            encode_software_snapshot_req(seq),
+            decode_software_snapshot_rsp,
+            seq,
+        )
+
+    def ping(self, ping_data: bytes | None = None) -> dict[str, Any]:
+        if ping_data is None:
+            payload = os.urandom(PING_DATA_WIRE_LEN)
+        elif isinstance(ping_data, (bytes, bytearray)):
+            payload = bytes(ping_data)
+        else:
+            raise MdTsError(f"ping_data must be exact {PING_DATA_WIRE_LEN} bytes")
+        seq = self._next_seq()
+        t0 = time.monotonic()
+        res = self._rpc(
+            TOPIC_PING_REQ,
+            TOPIC_PING_RSP,
+            encode_ping_req(seq, payload),
+            decode_ping_rsp,
+            seq,
+        )
+        rtt_ms = round((time.monotonic() - t0) * 1000.0, 2)
+        echo_hex = res.get("data", {}).get("ping_data_hex", "")
+        res["data"]["rtt_ms"] = rtt_ms
+        res["data"]["echo_match"] = hmac.compare_digest(echo_hex, payload.hex())
+        return res
+
+    def capture_hms_snapshot(self, *, duration: float = 2.0) -> dict[str, Any] | None:
+        """Passively wait up to `duration` seconds for one HMS active_snapshot broadcast."""
+        if not math.isfinite(duration) or duration < 0:
+            raise MdTsError("duration must be a finite non-negative number")
+        if duration == 0:
+            return None
+        telem_mod = _load_telemetry_module()
+        got: queue.Queue[bytes] = queue.Queue(maxsize=1)
+
+        def _on_msg(topic: str, pt: bytes) -> None:
+            if topic.lstrip("/") == TOPIC_HMS_ACTIVE_SNAPSHOT:
+                try:
+                    got.put_nowait(pt)
+                except queue.Full:
+                    pass
+
+        self.add_listener(_on_msg)
+        try:
+            raw = got.get(timeout=duration)
+        except queue.Empty:
+            return None
+        finally:
+            self.remove_listener(_on_msg)
+
+        if telem_mod is not None:
+            err_cls = getattr(telem_mod, "TelemetryDecodeError", ValueError)
+            try:
+                decoded = telem_mod.decode_telemetry(TOPIC_HMS_ACTIVE_SNAPSHOT, raw)
+            except err_cls as exc:
+                return {"raw_hex": raw.hex(), "decode_error": str(exc)}
+            if decoded is not None:
+                return decoded["data"]
+        return {"raw_hex": raw.hex()}
+
+    def tier1_probe(
+        self,
+        *,
+        partitions: list[str] | tuple[str, ...] = ("mondo", "system", "boot", "private"),
+        include_all_params: bool = False,
+        include_modules: bool = False,
+        include_pem: bool = False,
+        hms_seconds: float = 2.0,
+        config_host: str | None = CONFIG_AGENT_DEFAULT_HOST,
+        config_port: int = CONFIG_AGENT_DEFAULT_PORT,
+    ) -> dict[str, Any]:
+        """Run a comprehensive strictly read-only Tier-1 inventory probe."""
+        if not math.isfinite(hms_seconds) or hms_seconds < 0:
+            raise MdTsError("hms_seconds must be a finite non-negative number")
+
+        def _safe(fn: Callable[[], dict[str, Any]]) -> Any:
+            try:
+                res = fn()
+                return res["data"] if isinstance(res, dict) and "data" in res else res
+            except MdTsError as exc:
+                return {"error": str(exc)}
+
+        out: dict[str, Any] = {
+            "session_id": self.session.session_id.hex() if self.session else None,
+            "crypto_backend": self._crypto.name,
+            "ping": _safe(self.ping),
+            "version": _safe(self.get_version),
+            "crypto_info": _safe(self.get_crypto_info),
+            "robot_sn": _safe(lambda: self.get_robot_sn(0)),
+            "core_board_sn": _safe(self.get_core_board_sn),
+            "activation_state": _safe(self.get_activation_state),
+            "local_tls_identity": _safe(lambda: self.get_local_tls_identity(include_pem=include_pem)),
+            "software_snapshot": _safe(self.get_software_snapshot),
+            "hardware_snapshot": _safe(self.get_hardware_snapshot),
+            "partitions": {
+                pname: _safe(lambda p=pname: self.get_partition_size(p))
+                for pname in partitions
+            },
+        }
+        if include_modules:
+            out["modules"] = {
+                f"0x{hid:04X}_{label}": _safe(
+                    lambda h=hid: self.get_module_version(sender=DEFAULT_MODULE_SENDER, receiver=h)
+                )
+                for hid, label in LZ110_CORE_MODULES
+            }
+        if include_all_params:
+            out["parameters"] = {
+                key: _safe(lambda c=cat, i=pid: self.get_parameter(c, i))
+                for (cat, pid), (key, _) in sorted(PARAM_CENTER_CATALOG.items())
+            }
+        if hms_seconds > 0:
+            hms = self.capture_hms_snapshot(duration=hms_seconds)
+            out["hms_active_snapshot"] = hms if hms is not None else {"status": "no_broadcast_received"}
+        if config_host:
+            try:
+                out["config_agent_health"] = probe_config_agent_health(
+                    config_host, config_port, timeout=min(self._timeout, 3.0)
+                )
+            except MdTsError as exc:
+                out["config_agent_health"] = {"ok": False, "error": str(exc)}
+        return out
+
     def close(self) -> None:
         self._transport.close()
 
@@ -1792,13 +2475,116 @@ def _run_selftest(crypto_pref: str) -> dict[str, Any]:
                 pb_varint_field(1, 0)
                 + pb_varint_field(2, 0)
                 + pb_varint_field(3, 7)
-                + pb_bytes_field(7, bytes([0, 0, 0, 1]))
-                + pb_bytes_field(8, bytes([26, 10, 19, 52]))
+                + pb_bytes_field(7, bytes([1, 0, 0, 0]))
+                + pb_bytes_field(8, bytes([52, 19, 10, 26]))
             )
             rsp = pb_bytes_field(1, _wire_header(seq)) + pb_bytes_field(2, rsp_data)
             bus.publish(
                 TOPIC_GET_MODULE_VERSION_RSP,
                 wrap_zenoh_encrypted(sess.encrypt_message(TOPIC_GET_MODULE_VERSION_RSP, rsp)),
+            )
+        elif topic == TOPIC_ROBOT_SN_REQ:
+            inner_fields = dict((f, v) for f, _, v in pb_parse_fields(req_fields.get(2, b"")))
+            _require(isinstance(inner_fields.get(1), int), "robot/sn_req sn_type must be present")
+            sn_bytes = b"RAARD026A9205738".ljust(128, b"\x00")
+            rsp_data = (
+                pb_varint_field(1, inner_fields[1])
+                + pb_varint_field(2, 16)
+                + pb_bytes_field(3, sn_bytes)
+            )
+            rsp = pb_bytes_field(1, _wire_header(seq)) + pb_bytes_field(2, rsp_data)
+            bus.publish(
+                TOPIC_ROBOT_SN_RSP,
+                wrap_zenoh_encrypted(sess.encrypt_message(TOPIC_ROBOT_SN_RSP, rsp)),
+            )
+        elif topic == TOPIC_CORE_BOARD_SN_REQ:
+            rsp_data = pb_varint_field(1, 0) + pb_bytes_field(2, b"MZHX0123456789AB")
+            rsp = pb_bytes_field(1, _wire_header(seq)) + pb_bytes_field(2, rsp_data)
+            bus.publish(
+                TOPIC_CORE_BOARD_SN_RSP,
+                wrap_zenoh_encrypted(sess.encrypt_message(TOPIC_CORE_BOARD_SN_RSP, rsp)),
+            )
+        elif topic == TOPIC_ACTIVATION_STATE_REQ:
+            rsp_data = pb_varint_field(1, 0) + pb_varint_field(2, 1) + pb_varint_field(3, 1763300000)
+            rsp = pb_bytes_field(1, _wire_header(seq)) + pb_bytes_field(2, rsp_data)
+            bus.publish(
+                TOPIC_ACTIVATION_STATE_RSP,
+                wrap_zenoh_encrypted(sess.encrypt_message(TOPIC_ACTIVATION_STATE_RSP, rsp)),
+            )
+        elif topic == TOPIC_LOCAL_TLS_IDENTITY_REQ:
+            pem = b"-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n"
+            rsp_data = (
+                pb_varint_field(1, 0)
+                + pb_bytes_field(2, b"RAARD026A9205738".ljust(64, b"\x00"))
+                + pb_varint_field(3, len(pem))
+                + pb_bytes_field(4, pem)
+            )
+            rsp = pb_bytes_field(1, _wire_header(seq)) + pb_bytes_field(2, rsp_data)
+            bus.publish(
+                TOPIC_LOCAL_TLS_IDENTITY_RSP,
+                wrap_zenoh_encrypted(sess.encrypt_message(TOPIC_LOCAL_TLS_IDENTITY_RSP, rsp)),
+            )
+        elif topic == TOPIC_GET_PARAMETER_REQ:
+            inner_fields = dict((f, v) for f, _, v in pb_parse_fields(req_fields.get(2, b"")))
+            cat = inner_fields.get(1)
+            pid = inner_fields.get(2)
+            _require(isinstance(cat, int) and isinstance(pid, int), "get_parameter_req fields must be present")
+            if (cat, pid) == (2, 1):
+                val_b = struct.pack("<I", 10)
+                ptype, vlen = 5, 4
+            elif (cat, pid) == (1, 1):
+                val_b = bytes([1])
+                ptype, vlen = 2, 1
+            else:
+                val_b = b"Beni"
+                ptype, vlen = 12, 4
+            rsp_data = (
+                pb_varint_field(1, 0)
+                + pb_varint_field(2, cat)
+                + pb_varint_field(3, pid)
+                + pb_varint_field(4, ptype)
+                + pb_varint_field(5, vlen)
+                + pb_bytes_field(6, val_b.ljust(128, b"\x00"))
+            )
+            rsp = pb_bytes_field(1, _wire_header(seq)) + pb_bytes_field(2, rsp_data)
+            bus.publish(
+                TOPIC_GET_PARAMETER_RSP,
+                wrap_zenoh_encrypted(sess.encrypt_message(TOPIC_GET_PARAMETER_RSP, rsp)),
+            )
+        elif topic == TOPIC_CAP_HW_SNAPSHOT_REQ:
+            fps = pb_varint_field(1, 30) + pb_varint_field(2, 1)
+            prof = pb_varint_field(1, 2) + pb_bytes_field(2, b"4K") + pb_bytes_field(3, fps)
+            profs_cap = pb_varint_field(1, 1) + pb_bytes_field(2, pb_bytes_field(2, prof))
+            packed_iso = encode_varint(100) + encode_varint(200) + encode_varint(400)
+            iso_cap = pb_varint_field(1, 1) + pb_bytes_field(2, pb_bytes_field(1, packed_iso))
+            rsp_data = pb_varint_field(1, 0) + pb_bytes_field(2, profs_cap) + pb_bytes_field(3, iso_cap)
+            rsp = pb_bytes_field(1, _wire_header(seq)) + pb_bytes_field(2, rsp_data)
+            bus.publish(
+                TOPIC_CAP_HW_SNAPSHOT_RSP,
+                wrap_zenoh_encrypted(sess.encrypt_message(TOPIC_CAP_HW_SNAPSHOT_RSP, rsp)),
+            )
+        elif topic == TOPIC_CAP_SW_SNAPSHOT_REQ:
+            vl = pb_varint_field(1, 2) + pb_varint_field(2, 3)
+            rsp_data = (
+                pb_varint_field(1, 0)
+                + pb_bytes_field(2, pb_varint_field(1, 1))
+                + pb_bytes_field(6, pb_varint_field(1, 2))
+                + pb_bytes_field(7, vl)
+            )
+            rsp = pb_bytes_field(1, _wire_header(seq)) + pb_bytes_field(2, rsp_data)
+            bus.publish(
+                TOPIC_CAP_SW_SNAPSHOT_RSP,
+                wrap_zenoh_encrypted(sess.encrypt_message(TOPIC_CAP_SW_SNAPSHOT_RSP, rsp)),
+            )
+        elif topic == TOPIC_PING_REQ:
+            inner_fields = dict((f, v) for f, _, v in pb_parse_fields(req_fields.get(2, b"")))
+            pdata = inner_fields.get(1)
+            _require(isinstance(pdata, bytes) and len(pdata) == PING_DATA_WIRE_LEN, "ping_data must be 16 bytes")
+            rsp_data = pb_varint_field(1, 0) + pb_bytes_field(2, pdata)
+            rsp = pb_bytes_field(1, _wire_header(seq)) + pb_bytes_field(2, rsp_data)
+            bus.publish(
+                TOPIC_PING_RSP,
+                wrap_zenoh_encrypted(sess.encrypt_message(TOPIC_PING_RSP, rsp)),
             )
 
     bus.subscribe("app/**", on_app_msg)
@@ -1817,13 +2603,30 @@ def _run_selftest(crypto_pref: str) -> dict[str, Any]:
         cinfo = client.get_crypto_info()
         psize = client.get_partition_size("mondo")
         mver = client.get_module_version(sender=0, receiver=7)
+        rsn = client.get_robot_sn(0)
+        cbsn = client.get_core_board_sn()
+        act = client.get_activation_state()
+        tls_id = client.get_local_tls_identity()
+        param = client.get_parameter(2, 1)
+        hw = client.get_hardware_snapshot()
+        sw = client.get_software_snapshot()
+        pong = client.ping(b"\x11" * 16)
         _require(ver["data"].get("firmware_version") == "26.10.28.04", "firmware_version mismatch")
         _require(ver["data"].get("loader_version") == "00.00.00.00", "loader_version mismatch")
         _require(cinfo["data"].get("is_encrypted") == 1, "is_encrypted mismatch")
         _require(cinfo["data"].get("batch_id") == "lz100-PRE-20260601-001", "batch_id mismatch")
         _require(psize["data"].get("slot") == 1, "default A/B slot mismatch")
         _require(psize["data"].get("size_bytes") == 1073741824, "size_bytes mismatch")
+        _require(mver["data"].get("loader_version") == "00.00.00.01", "module loader_version mismatch")
         _require(mver["data"].get("firmware_version") == "26.10.19.52", "module_version mismatch")
+        _require(rsn["data"].get("sn") == "RAARD026A9205738", "robot_sn mismatch")
+        _require(cbsn["data"].get("core_board_sn") == "MZHX0123456789AB", "core_board_sn mismatch")
+        _require(act["data"].get("state_name") == "active", "activation_state mismatch")
+        _require(tls_id["data"].get("cert_count") == 1, "local_tls_identity cert_count mismatch")
+        _require(param["data"].get("param_key") == "camera.zoom_data" and param["data"].get("value") == 10, "parameter mismatch")
+        _require(hw["data"]["camera_manual_iso"]["values"] == [100, 200, 400], "hw_snapshot ISO mismatch")
+        _require(sw["data"].get("local_http_version") == 2, "sw_snapshot local_http mismatch")
+        _require(pong["data"].get("echo_match") is True, "ping echo mismatch")
         return {
             "status": "ok",
             "crypto_backend": crypto.name,
@@ -1832,6 +2635,14 @@ def _run_selftest(crypto_pref: str) -> dict[str, Any]:
             "crypto_info": cinfo["data"],
             "partition_size": psize["data"],
             "module_version": mver["data"],
+            "robot_sn": rsn["data"],
+            "core_board_sn": cbsn["data"],
+            "activation_state": act["data"],
+            "local_tls_identity": tls_id["data"],
+            "parameter": param["data"],
+            "hardware_snapshot": hw["data"],
+            "software_snapshot": sw["data"],
+            "ping": pong["data"],
         }
     finally:
         client.close()
@@ -1870,6 +2681,33 @@ def _uint32_arg(raw: str) -> int:
     if not (0 <= v <= 0xFFFFFFFF):
         raise argparse.ArgumentTypeError(f"must be uint32 (0..4294967295), got {v}")
     return v
+
+
+def _uint16_arg(raw: str) -> int:
+    try:
+        v = int(raw, 0)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid integer: {raw!r}") from exc
+    if not (0 <= v <= 0xFFFF):
+        raise argparse.ArgumentTypeError(f"must be uint16 (0..65535), got {v}")
+    return v
+
+
+def _port_arg(raw: str) -> int:
+    try:
+        v = int(raw, 10)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid port: {raw!r}") from exc
+    if not (1 <= v <= 65535):
+        raise argparse.ArgumentTypeError(f"port must be 1..65535, got {v}")
+    return v
+
+
+def _host_arg(raw: str) -> str:
+    try:
+        return _validate_http_host(raw)
+    except MdTsError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
 
 
 def _uint8_arg(raw: str) -> int:
@@ -1986,8 +2824,47 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     p_mod = sub.add_parser("get-module-version", help="Query common/get_module_version_req")
-    p_mod.add_argument("--sender", type=_uint32_arg, default=None, help="Optional sender module ID")
-    p_mod.add_argument("--receiver", type=_uint32_arg, default=None, help="Optional receiver module ID")
+    p_mod.add_argument("--sender", type=_uint16_arg, default=None, help="Optional sender V1 host ID (uint16, default 0x0600)")
+    p_mod.add_argument("--receiver", type=_uint16_arg, required=True, help="Target module V1 host ID (uint16, e.g. 0x0300)")
+
+    p_rsn = sub.add_parser("get-robot-sn", help="Query robot/sn_req")
+    p_rsn.add_argument("--sn-type", type=_uint8_arg, default=0, help="SN type (uint8, default 0)")
+
+    sub.add_parser("get-core-board-sn", help="Query security/core_board_sn_req")
+    sub.add_parser("get-activation-state", help="Query security/device_activation_state_req")
+
+    p_tls = sub.add_parser("get-local-tls-identity", help="Query security/local_tls_identity_req")
+    p_tls.add_argument("--include-pem", action="store_true", help="Include full PEM certificate chain in output")
+
+    p_param = sub.add_parser("get-parameter", help="Query common/get_parameter_req (param_center)")
+    p_param.add_argument("category", type=_uint8_arg, help="Category (1=system, 2=camera)")
+    p_param.add_argument("parameter_id", type=_uint8_arg, help="Parameter ID (uint8)")
+
+    sub.add_parser("get-capabilities", help="Query hardware_snapshot and software_snapshot")
+    sub.add_parser("ping", help="Send 16-byte echo ping via common/ping_req")
+
+    p_cfg = sub.add_parser("config-health", help="Read-only GET /config/v1/local/health on Beni :8010")
+    p_cfg.add_argument("--host", type=_host_arg, default=CONFIG_AGENT_DEFAULT_HOST, help="Robot IP/host (default: 192.168.7.1)")
+    p_cfg.add_argument("--port", type=_port_arg, default=CONFIG_AGENT_DEFAULT_PORT, help="config_agent port (default: 8010)")
+
+    p_t1 = sub.add_parser(
+        "tier1-probe",
+        help="Run full Tier-1 read-only probe (identity, TLS cert, capabilities, partitions, HMS, :8010 config)",
+    )
+    p_t1.add_argument(
+        "--partitions",
+        nargs="+",
+        type=_ascii_partition_name,
+        default=["mondo", "system", "boot", "private"],
+        help="Partition names to query (default: mondo system boot private)",
+    )
+    p_t1.add_argument("--all-params", action="store_true", help="Query all 23 whitelisted param_center keys")
+    p_t1.add_argument("--all-modules", action="store_true", help="Query all 8 core lz110 MCU/SoC module versions")
+    p_t1.add_argument("--include-pem", action="store_true", help="Include full local HTTPS PEM cert chain")
+    p_t1.add_argument("--hms-seconds", type=_finite_nonneg_float, default=2.0, help="Passive HMS snapshot wait seconds (default: 2.0)")
+    p_t1.add_argument("--config-host", type=_host_arg, default=CONFIG_AGENT_DEFAULT_HOST, help="config_agent host (default: 192.168.7.1)")
+    p_t1.add_argument("--config-port", type=_port_arg, default=CONFIG_AGENT_DEFAULT_PORT, help="config_agent port (default: 8010)")
+    p_t1.add_argument("--skip-config-health", action="store_true", help="Skip HTTP GET :8010/config/v1/local/health")
 
     p_listen = sub.add_parser(
         "listen", help="Complete handshake and print decrypted device/** telemetry"
@@ -2027,6 +2904,11 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(res, indent=2))
         return 0
 
+    if args.cmd == "config-health":
+        res = probe_config_agent_health(args.host, args.port, timeout=args.timeout)
+        print(json.dumps(res, indent=2))
+        return 0 if res.get("ok") else 1
+
     if not args.key_file:
         ap.error("--key-file is required for live commands")
 
@@ -2048,6 +2930,33 @@ def main(argv: list[str] | None = None) -> int:
             out = client.get_partition_size(args.name, slot=args.slot)
         elif args.cmd == "get-module-version":
             out = client.get_module_version(sender=args.sender, receiver=args.receiver)
+        elif args.cmd == "get-robot-sn":
+            out = client.get_robot_sn(sn_type=args.sn_type)
+        elif args.cmd == "get-core-board-sn":
+            out = client.get_core_board_sn()
+        elif args.cmd == "get-activation-state":
+            out = client.get_activation_state()
+        elif args.cmd == "get-local-tls-identity":
+            out = client.get_local_tls_identity(include_pem=args.include_pem)
+        elif args.cmd == "get-parameter":
+            out = client.get_parameter(args.category, args.parameter_id)
+        elif args.cmd == "get-capabilities":
+            out = {
+                "hardware_snapshot": client.get_hardware_snapshot()["data"],
+                "software_snapshot": client.get_software_snapshot()["data"],
+            }
+        elif args.cmd == "ping":
+            out = client.ping()
+        elif args.cmd == "tier1-probe":
+            out = client.tier1_probe(
+                partitions=args.partitions,
+                include_all_params=args.all_params,
+                include_modules=args.all_modules,
+                include_pem=args.include_pem,
+                hms_seconds=args.hms_seconds,
+                config_host=None if args.skip_config_health else args.config_host,
+                config_port=args.config_port,
+            )
         elif args.cmd == "info":
             partitions: dict[str, Any] = {}
             for pname in args.partitions:
