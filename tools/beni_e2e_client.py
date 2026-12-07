@@ -102,13 +102,39 @@ TOPIC_CAP_SW_SNAPSHOT_REQ = "app/cmd/capability/software_snapshot_req"
 TOPIC_CAP_SW_SNAPSHOT_RSP = "device/cmd/capability/software_snapshot_rsp"
 TOPIC_PING_REQ = "app/cmd/common/ping_req"
 TOPIC_PING_RSP = "device/cmd/common/ping_rsp"
+TOPIC_DEVICE_ATTEST_REQ = "app/cmd/security/device_attest_req"
+TOPIC_DEVICE_ATTEST_RSP = "device/cmd/security/device_attest_rsp"
+TOPIC_ACCESSORY_LIST_REQ = "app/cmd/common/accessory_list_req"
+TOPIC_ACCESSORY_LIST_RSP = "device/cmd/common/accessory_list_rsp"
+TOPIC_PNL_MODE_QUERY_REQ = "app/cmd/pnl/mode_query_req"
+TOPIC_PNL_MODE_QUERY_RSP = "device/cmd/pnl/mode_query_rsp"
+TOPIC_CAMERA_PRE_RECORD_GET_REQ = "app/cmd/camera/pre_record_get_req"
+TOPIC_CAMERA_PRE_RECORD_GET_RSP = "device/cmd/camera/pre_record_get_rsp"
+TOPIC_GAME_MENU_GET_REQ = "app/cmd/game/menu_get_req"
+TOPIC_GAME_MENU_GET_RSP = "device/cmd/game/menu_get_rsp"
+TOPIC_TRAJECTORY_CATALOG_REQ = "app/cmd/camera/relative_trajectory_replay_catalog_query_req"
+TOPIC_TRAJECTORY_CATALOG_RSP = "device/cmd/camera/relative_trajectory_replay_catalog_query_rsp"
+TOPIC_WIFI_SWITCH_RESULT_REQ = "app/cmd/nm/wifi_switch_to_station_result_req"
+TOPIC_WIFI_SWITCH_RESULT_RSP = "device/cmd/nm/wifi_switch_to_station_result_rsp"
 TOPIC_HMS_ACTIVE_SNAPSHOT = "device/status/hms/active_snapshot"
 
 CONFIG_AGENT_DEFAULT_HOST = "192.168.7.1"
 CONFIG_AGENT_DEFAULT_PORT = 8010
 CONFIG_AGENT_MAX_BODY_BYTES = 65536
 PING_DATA_WIRE_LEN = 16
+ATTEST_CHALLENGE_LEN = 32
+ATTEST_SIG_LEN = 64
+ATTEST_MAX_CERT_DER_BYTES = 65536
+WIFI_SWITCH_RESV_WIRE = b"\x00" * 8
 DEFAULT_MODULE_SENDER = 0x0600
+
+_HEX32_RE = re.compile(r"\A[0-9A-Fa-f]{64}\Z")
+
+WIFI_MODES: dict[int, str] = {
+    0: "unknown",
+    1: "ap",
+    2: "station",
+}
 
 _HOSTNAME_RE = re.compile(r"\A[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\Z")
 
@@ -219,6 +245,26 @@ class _CryptoBackend(Protocol):
     def x25519_exchange(self, private_key: bytes, peer_public_key: bytes) -> bytes: ...
     def aes_256_gcm_encrypt(self, key: bytes, nonce: bytes, aad: bytes, plaintext: bytes) -> bytes: ...
     def aes_256_gcm_decrypt(self, key: bytes, nonce: bytes, aad: bytes, ct_and_tag: bytes) -> bytes: ...
+    def verify_x509_ecdsa_sha256(self, cert_der: bytes, sig_der: bytes, data: bytes) -> bool: ...
+
+
+def _der_positive_int(raw: bytes) -> bytes:
+    stripped = raw.lstrip(b"\x00")
+    if not stripped:
+        raise MdTsError("ECDSA signature component r/s cannot be zero")
+    if stripped[0] & 0x80:
+        stripped = b"\x00" + stripped
+    return b"\x02" + bytes([len(stripped)]) + stripped
+
+
+def raw_p256_rs_to_der(sig_64: bytes) -> bytes:
+    """Convert a 64-byte raw P-256 ECDSA (r || s) signature into ASN.1 DER."""
+    if not isinstance(sig_64, (bytes, bytearray)) or len(sig_64) != ATTEST_SIG_LEN:
+        raise MdTsError(f"ECDSA signature must be exact {ATTEST_SIG_LEN} bytes")
+    body = _der_positive_int(bytes(sig_64[:32])) + _der_positive_int(bytes(sig_64[32:]))
+    if len(body) >= 128:
+        raise MdTsError("unexpected ECDSA DER sequence length")
+    return b"\x30" + bytes([len(body)]) + body
 
 
 class _CryptographyLibBackend:
@@ -227,7 +273,10 @@ class _CryptographyLibBackend:
     name = "cryptography"
 
     def __init__(self) -> None:
-        from cryptography.exceptions import InvalidTag
+        from cryptography import x509
+        from cryptography.exceptions import InvalidSignature, InvalidTag, UnsupportedAlgorithm
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import ec
         from cryptography.hazmat.primitives.asymmetric.x25519 import (
             X25519PrivateKey,
             X25519PublicKey,
@@ -235,7 +284,12 @@ class _CryptographyLibBackend:
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
         from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
+        self._x509 = x509
+        self._InvalidSignature = InvalidSignature
         self._InvalidTag = InvalidTag
+        self._UnsupportedAlgorithm = UnsupportedAlgorithm
+        self._hashes = hashes
+        self._ec = ec
         self._X25519PrivateKey = X25519PrivateKey
         self._X25519PublicKey = X25519PublicKey
         self._AESGCM = AESGCM
@@ -277,6 +331,28 @@ class _CryptographyLibBackend:
             return self._AESGCM(key).decrypt(nonce, ct_and_tag, aad)
         except self._InvalidTag as exc:
             raise MdTsAuthError("AES-256-GCM authentication failed") from exc
+
+    def verify_x509_ecdsa_sha256(self, cert_der: bytes, sig_der: bytes, data: bytes) -> bool:
+        """Verify an ECDSA-SHA256 signature against a P-256 (SECP256R1) DER leaf cert."""
+        if (
+            not isinstance(cert_der, bytes)
+            or not isinstance(sig_der, bytes)
+            or not isinstance(data, bytes)
+            or not (0 < len(cert_der) <= ATTEST_MAX_CERT_DER_BYTES)
+            or not (0 < len(sig_der) <= 256)
+        ):
+            return False
+        try:
+            cert = self._x509.load_der_x509_certificate(cert_der)
+            pub = cert.public_key()
+            if not isinstance(pub, self._ec.EllipticCurvePublicKey):
+                return False
+            if not isinstance(pub.curve, self._ec.SECP256R1):
+                return False
+            pub.verify(sig_der, data, self._ec.ECDSA(self._hashes.SHA256()))
+            return True
+        except (ValueError, TypeError, self._InvalidSignature, self._UnsupportedAlgorithm):
+            return False
 
 
 class _OpenSslCtypesBackend:
@@ -355,6 +431,55 @@ class _OpenSslCtypesBackend:
         lib.EVP_DecryptUpdate.restype = c_int
         lib.EVP_DecryptFinal_ex.argtypes = [c_void_p, c_char_p, c_int_p]
         lib.EVP_DecryptFinal_ex.restype = c_int
+
+        lib.d2i_X509.argtypes = [c_void_p, ctypes.POINTER(c_void_p), ctypes.c_long]
+        lib.d2i_X509.restype = c_void_p
+        lib.X509_free.argtypes = [c_void_p]
+        lib.X509_free.restype = None
+        lib.X509_get_pubkey.argtypes = [c_void_p]
+        lib.X509_get_pubkey.restype = c_void_p
+        lib.EVP_MD_CTX_new.argtypes = []
+        lib.EVP_MD_CTX_new.restype = c_void_p
+        lib.EVP_MD_CTX_free.argtypes = [c_void_p]
+        lib.EVP_MD_CTX_free.restype = None
+        lib.EVP_sha256.argtypes = []
+        lib.EVP_sha256.restype = c_void_p
+        lib.EVP_DigestVerifyInit.argtypes = [c_void_p, c_void_p, c_void_p, c_void_p, c_void_p]
+        lib.EVP_DigestVerifyInit.restype = c_int
+        # OpenSSL 3.0 exports EVP_DigestVerifyUpdate; OpenSSL 1.1.1 defines it as a macro for EVP_DigestUpdate.
+        digest_verify_update = getattr(lib, "EVP_DigestVerifyUpdate", None) or lib.EVP_DigestUpdate
+        digest_verify_update.argtypes = [c_void_p, c_char_p, c_size_t]
+        digest_verify_update.restype = c_int
+        self._digest_verify_update = digest_verify_update
+        lib.EVP_DigestVerifyFinal.argtypes = [c_void_p, c_char_p, c_size_t]
+        lib.EVP_DigestVerifyFinal.restype = c_int
+
+        pkey_base_id = getattr(lib, "EVP_PKEY_get_base_id", None) or getattr(lib, "EVP_PKEY_base_id", None)
+        if pkey_base_id is not None:
+            pkey_base_id.argtypes = [c_void_p]
+            pkey_base_id.restype = c_int
+        self._pkey_base_id = pkey_base_id
+
+        # Curve check: OpenSSL 3.x EVP_PKEY_get_group_name; OpenSSL 1.1.1 EC_GROUP_get_curve_name fallback.
+        pkey_group_name = getattr(lib, "EVP_PKEY_get_group_name", None)
+        if pkey_group_name is not None:
+            pkey_group_name.argtypes = [c_void_p, c_char_p, c_size_t, c_size_t_p]
+            pkey_group_name.restype = c_int
+        self._pkey_group_name = pkey_group_name
+
+        ec_get0 = getattr(lib, "EVP_PKEY_get0_EC_KEY", None)
+        ec_grp = getattr(lib, "EC_KEY_get0_group", None)
+        ec_nid = getattr(lib, "EC_GROUP_get_curve_name", None)
+        if ec_get0 is not None and ec_grp is not None and ec_nid is not None:
+            ec_get0.argtypes = [c_void_p]
+            ec_get0.restype = c_void_p
+            ec_grp.argtypes = [c_void_p]
+            ec_grp.restype = c_void_p
+            ec_nid.argtypes = [c_void_p]
+            ec_nid.restype = c_int
+            self._ec_curve_funcs: tuple[Any, Any, Any] | None = (ec_get0, ec_grp, ec_nid)
+        else:
+            self._ec_curve_funcs = None
 
         self._lib = lib
 
@@ -527,6 +652,84 @@ class _OpenSslCtypesBackend:
             self._zero_buf(pt_buf)
             self._zero_buf(fin_buf)
             self._lib.EVP_CIPHER_CTX_free(ctx)
+
+    EVP_PKEY_EC = 408
+    NID_X9_62_PRIME256V1 = 415
+
+    def _is_p256_ec_key(self, pkey: Any) -> bool:
+        if self._pkey_base_id is None or self._pkey_base_id(pkey) != self.EVP_PKEY_EC:
+            return False
+        if self._pkey_group_name is not None:
+            gbuf = ctypes.create_string_buffer(64)
+            glen = ctypes.c_size_t(0)
+            if self._pkey_group_name(pkey, gbuf, ctypes.sizeof(gbuf), ctypes.byref(glen)) != 1:
+                self._lib.ERR_clear_error()
+                return False
+            return gbuf.value in (b"prime256v1", b"P-256", b"secp256r1")
+        if self._ec_curve_funcs is not None:
+            ec_get0, ec_grp, ec_nid = self._ec_curve_funcs
+            ec_key = ec_get0(pkey)
+            if not ec_key:
+                self._lib.ERR_clear_error()
+                return False
+            grp = ec_grp(ec_key)
+            if not grp:
+                self._lib.ERR_clear_error()
+                return False
+            return ec_nid(grp) == self.NID_X9_62_PRIME256V1
+        return False
+
+    def verify_x509_ecdsa_sha256(self, cert_der: bytes, sig_der: bytes, data: bytes) -> bool:
+        """Verify an ECDSA-SHA256 signature against a P-256 (prime256v1) DER leaf cert."""
+        if (
+            not isinstance(cert_der, bytes)
+            or not isinstance(sig_der, bytes)
+            or not isinstance(data, bytes)
+            or not (0 < len(cert_der) <= ATTEST_MAX_CERT_DER_BYTES)
+            or not (0 < len(sig_der) <= 256)
+        ):
+            return False
+        der_buf = ctypes.create_string_buffer(cert_der, len(cert_der))
+        base_addr = ctypes.addressof(der_buf)
+        ptr = ctypes.c_void_p(base_addr)
+        x509 = self._lib.d2i_X509(None, ctypes.byref(ptr), len(cert_der))
+        buf_len = len(der_buf)
+        if not x509:
+            self._lib.ERR_clear_error()
+            return False
+        pkey = None
+        md_ctx = None
+        try:
+            if ptr.value != base_addr + buf_len:
+                return False
+            pkey = self._lib.X509_get_pubkey(x509)
+            if not pkey:
+                self._lib.ERR_clear_error()
+                return False
+            if not self._is_p256_ec_key(pkey):
+                return False
+            md_ctx = self._lib.EVP_MD_CTX_new()
+            if not md_ctx:
+                self._lib.ERR_clear_error()
+                return False
+            if self._lib.EVP_DigestVerifyInit(md_ctx, None, self._lib.EVP_sha256(), None, pkey) != 1:
+                self._lib.ERR_clear_error()
+                return False
+            if data:
+                if self._digest_verify_update(md_ctx, data, len(data)) != 1:
+                    self._lib.ERR_clear_error()
+                    return False
+            rc = self._lib.EVP_DigestVerifyFinal(md_ctx, sig_der, len(sig_der))
+            if rc != 1:
+                self._lib.ERR_clear_error()
+                return False
+            return True
+        finally:
+            if md_ctx:
+                self._lib.EVP_MD_CTX_free(md_ctx)
+            if pkey:
+                self._lib.EVP_PKEY_free(pkey)
+            self._lib.X509_free(x509)
 
 
 def get_crypto_backend(prefer: str = "auto") -> _CryptoBackend:
@@ -1737,6 +1940,356 @@ def decode_ping_rsp(buf: bytes) -> dict[str, Any]:
     return {"header": header, "data": data}
 
 
+def encode_device_attest_req(seq_num: int, challenge: bytes) -> bytes:
+    """Encode SecurityDeviceAttestReq (exact 32-byte challenge)."""
+    if not isinstance(challenge, (bytes, bytearray)) or len(challenge) != ATTEST_CHALLENGE_LEN:
+        raise MdTsError(f"challenge must be exact {ATTEST_CHALLENGE_LEN} bytes")
+    return pb_bytes_field(1, _wire_header(seq_num)) + pb_bytes_field(
+        2, pb_bytes_field(1, bytes(challenge))
+    )
+
+
+def decode_device_attest_rsp(buf: bytes, *, include_cert_b64: bool = False) -> dict[str, Any]:
+    header: dict[str, int] = {"seq_num": 0}
+    data: dict[str, Any] = {}
+    cert_buf: bytes | None = None
+    sig_buf: bytes | None = None
+    for fnum, wtype, val in pb_parse_fields(buf):
+        if fnum == 1 and wtype == 2:
+            header = _decode_wire_header(val)
+        elif fnum == 2 and wtype == 2:
+            for df, dw, dv in pb_parse_fields(val):
+                if df == 1 and dw == 0:
+                    data["ret_code"] = dv
+                elif df == 2 and dw == 0:
+                    data["cert_len"] = dv
+                elif df == 3 and dw == 2:
+                    cert_buf = dv
+                elif df == 4 and dw == 2:
+                    sig_buf = dv
+    if cert_buf is not None:
+        clen = data.get("cert_len")
+        data["cert_buf_len"] = len(cert_buf)
+        if clen is None:
+            valid_der: bytes | None = cert_buf
+        elif isinstance(clen, int) and not isinstance(clen, bool) and 0 <= clen <= len(cert_buf):
+            valid_der = cert_buf[:clen]
+        else:
+            valid_der = None
+            data["cert_parse_error"] = f"cert_len={clen} out of range for cert_buf_len={len(cert_buf)}"
+        if valid_der is not None:
+            data["cert_der_len"] = len(valid_der)
+            data["cert_der_sha256"] = hashlib.sha256(valid_der).hexdigest()
+            if include_cert_b64:
+                data["cert_der_b64"] = base64.b64encode(valid_der).decode("ascii")
+    elif isinstance(data.get("cert_len"), int) and data["cert_len"] > 0:
+        data["cert_parse_error"] = f"cert_len={data['cert_len']} declared but cert field absent"
+    if sig_buf is not None:
+        data["signature_len"] = len(sig_buf)
+        data["signature_hex"] = sig_buf.hex()
+    return {"header": header, "data": data}
+
+
+def verify_device_attestation(
+    cert_der: bytes,
+    signature_raw: bytes,
+    challenge: bytes,
+    crypto: _CryptoBackend | None = None,
+) -> bool:
+    """Verify OP-TEE P-256 ECDSA-SHA256 signature over a 32-byte challenge.
+
+    Note: proves possession of the private key matching the self-reported P-256
+    leaf DER certificate in the response; does not validate CA chain trust,
+    validity dates, or CN/SAN binding.
+    """
+    if (
+        not isinstance(cert_der, (bytes, bytearray))
+        or not (0 < len(cert_der) <= ATTEST_MAX_CERT_DER_BYTES)
+        or not isinstance(signature_raw, (bytes, bytearray))
+        or len(signature_raw) != ATTEST_SIG_LEN
+        or not isinstance(challenge, (bytes, bytearray))
+        or len(challenge) != ATTEST_CHALLENGE_LEN
+    ):
+        return False
+    backend = crypto or get_crypto_backend()
+    try:
+        sig_der = raw_p256_rs_to_der(bytes(signature_raw))
+    except MdTsError:
+        return False
+    return backend.verify_x509_ecdsa_sha256(bytes(cert_der), sig_der, bytes(challenge))
+
+
+def encode_accessory_list_req(seq_num: int, filter_type: int = 0) -> bytes:
+    return pb_bytes_field(1, _wire_header(seq_num)) + pb_bytes_field(
+        2, pb_varint_field(1, _check_uint8(filter_type, "filter_type"))
+    )
+
+
+def decode_accessory_list_rsp(buf: bytes) -> dict[str, Any]:
+    header: dict[str, int] = {"seq_num": 0}
+    data: dict[str, Any] = {"entries": []}
+    entries_buf: bytes | None = None
+    for fnum, wtype, val in pb_parse_fields(buf):
+        if fnum == 1 and wtype == 2:
+            header = _decode_wire_header(val)
+        elif fnum == 2 and wtype == 2:
+            for df, dw, dv in pb_parse_fields(val):
+                if df == 1 and dw == 0:
+                    data["ret_code"] = dv
+                elif df == 2 and dw == 0:
+                    data["count"] = dv
+                elif df == 3 and dw == 0:
+                    data["entries_len"] = dv
+                elif df == 4 and dw == 2:
+                    entries_buf = dv
+    elen = data.get("entries_len")
+    if entries_buf is None:
+        if isinstance(elen, int) and elen > 0:
+            data["entries_parse_error"] = f"entries_len={elen} declared but entries field absent"
+    else:
+        if elen is None:
+            valid = entries_buf
+        elif isinstance(elen, int) and not isinstance(elen, bool) and 0 <= elen <= len(entries_buf):
+            valid = entries_buf[:elen]
+        else:
+            data["entries_parse_error"] = f"entries_len={elen} out of range for raw_len={len(entries_buf)}"
+            valid = b""
+        data["entries_hex"] = valid.hex()
+        pos = 0
+        parsed: list[dict[str, Any]] = []
+        while pos < len(valid):
+            entry_len = valid[pos]
+            pos += 1
+            if entry_len == 0 or pos + entry_len > len(valid):
+                data["entries_parse_error"] = f"invalid entry_len={entry_len} at offset {pos - 1}"
+                break
+            chunk = valid[pos : pos + entry_len]
+            pos += entry_len
+            entry: dict[str, Any] = {"raw_hex": chunk.hex()}
+            if len(chunk) >= 9:
+                acc_type = chunk[0]
+                host_id = int.from_bytes(chunk[1:3], "big")
+                flags = chunk[3]
+                paired_ts = int.from_bytes(chunk[4:8], "little")
+                sn_len = chunk[8]
+                entry.update(
+                    {
+                        "type": acc_type,
+                        "host_id": f"0x{host_id:04X}",
+                        "host_id_int": host_id,
+                        "flags": flags,
+                        "paired_timestamp": paired_ts,
+                        "sn_len": sn_len,
+                    }
+                )
+                if 9 + sn_len <= len(chunk):
+                    sn_raw = chunk[9 : 9 + sn_len]
+                    entry["sn"] = _safe_ascii_or_hex(sn_raw) if sn_raw else ""
+                    if 9 + sn_len < len(chunk):
+                        entry["trailing_hex"] = chunk[9 + sn_len :].hex()
+                else:
+                    entry["sn_parse_error"] = f"sn_len={sn_len} exceeds remaining {len(chunk) - 9} bytes"
+            else:
+                entry["entry_parse_error"] = f"entry length {len(chunk)} shorter than 9-byte header"
+            parsed.append(entry)
+        data["entries"] = parsed
+        if isinstance(data.get("count"), int) and "entries_parse_error" not in data and len(parsed) != data["count"]:
+            data["count_mismatch"] = f"declared count={data['count']} != parsed={len(parsed)}"
+    return {"header": header, "data": data}
+
+
+def encode_pnl_mode_query_req(seq_num: int) -> bytes:
+    inner = (
+        pb_varint_field(1, 0)
+        + pb_varint_field(2, 0)
+        + pb_varint_field(3, 0)
+        + pb_varint_field(4, 0)
+    )
+    return pb_bytes_field(1, _wire_header(seq_num)) + pb_bytes_field(2, inner)
+
+
+def decode_pnl_mode_query_rsp(buf: bytes) -> dict[str, Any]:
+    header: dict[str, int] = {"seq_num": 0}
+    data: dict[str, Any] = {}
+    for fnum, wtype, val in pb_parse_fields(buf):
+        if fnum == 1 and wtype == 2:
+            header = _decode_wire_header(val)
+        elif fnum == 2 and wtype == 2:
+            for df, dw, dv in pb_parse_fields(val):
+                if df == 1 and dw == 0:
+                    data["result_code"] = dv
+                elif df == 2 and dw == 0:
+                    data["current_pnl_mode"] = dv
+                elif df == 3 and dw == 0:
+                    data["reserved1"] = dv
+                elif df == 4 and dw == 0:
+                    data["reserved2"] = dv
+    return {"header": header, "data": data}
+
+
+def encode_camera_pre_record_get_req(seq_num: int) -> bytes:
+    return pb_bytes_field(1, _wire_header(seq_num)) + pb_bytes_field(2, b"")
+
+
+def decode_camera_pre_record_get_rsp(buf: bytes) -> dict[str, Any]:
+    header: dict[str, int] = {"seq_num": 0}
+    data: dict[str, Any] = {}
+    for fnum, wtype, val in pb_parse_fields(buf):
+        if fnum == 1 and wtype == 2:
+            header = _decode_wire_header(val)
+        elif fnum == 2 and wtype == 2:
+            for df, dw, dv in pb_parse_fields(val):
+                if df == 2 and dw == 0:
+                    data["ret_code"] = dv
+                elif df == 3 and dw == 0:
+                    data["enabled"] = bool(dv)
+                elif df == 4 and dw == 0:
+                    data["duration_s"] = dv
+    return {"header": header, "data": data}
+
+
+def encode_game_menu_get_req(seq_num: int, version: int = 1) -> bytes:
+    if isinstance(version, bool) or not isinstance(version, int) or not (0 <= version <= 0xFFFF):
+        raise MdTsError(f"version must be uint16 (0..65535), got {version!r}")
+    return pb_bytes_field(1, _wire_header(seq_num)) + pb_bytes_field(
+        2, pb_varint_field(1, version)
+    )
+
+
+def _decode_game_menu_config(buf: bytes) -> dict[str, Any]:
+    cfg: dict[str, Any] = {}
+    for cf, cw, cv in pb_parse_fields(buf):
+        if cf == 1 and cw == 0:
+            cfg["version"] = cv
+        elif cf == 2 and cw == 0:
+            cfg["revision"] = cv
+        elif cf == 3 and cw == 0:
+            cfg["catalog_hash"] = cv
+        elif cf == 4 and cw == 2:
+            cfg["slots"] = list(cv)
+        elif cf == 5 and cw == 2:
+            cfg["others"] = list(cv)
+    return cfg
+
+
+def decode_game_menu_get_rsp(buf: bytes) -> dict[str, Any]:
+    header: dict[str, int] = {"seq_num": 0}
+    data: dict[str, Any] = {}
+    for fnum, wtype, val in pb_parse_fields(buf):
+        if fnum == 1 and wtype == 2:
+            header = _decode_wire_header(val)
+        elif fnum == 2 and wtype == 2:
+            for df, dw, dv in pb_parse_fields(val):
+                if df == 1 and dw == 0:
+                    data["ret_code"] = dv
+                elif df == 2 and dw == 2:
+                    data["configuration"] = _decode_game_menu_config(dv)
+                elif df == 3 and dw == 2:
+                    data["effective_slots"] = list(dv)
+                elif df == 4 and dw == 0:
+                    data["temporary_fallback"] = bool(dv)
+    return {"header": header, "data": data}
+
+
+def encode_trajectory_catalog_req(
+    seq_num: int, version: int = 2, client_request_id: int = 1
+) -> bytes:
+    ver_u8 = _check_uint8(version, "version")
+    if (
+        isinstance(client_request_id, bool)
+        or not isinstance(client_request_id, int)
+        or not (0 <= client_request_id <= 0xFFFFFFFF)
+    ):
+        raise MdTsError(f"client_request_id must be uint32, got {client_request_id!r}")
+    inner = pb_varint_field(1, ver_u8) + pb_varint_field(2, client_request_id)
+    return pb_bytes_field(1, _wire_header(seq_num)) + pb_bytes_field(2, inner)
+
+
+def _decode_trajectory_descriptor(buf: bytes) -> dict[str, Any]:
+    desc: dict[str, Any] = {}
+    raw_id: bytes | None = None
+    raw_name: bytes | None = None
+    for cf, cw, cv in pb_parse_fields(buf):
+        if cf == 1 and cw == 0:
+            desc["id_len"] = cv
+        elif cf == 2 and cw == 2:
+            raw_id = cv
+        elif cf == 3 and cw == 0:
+            desc["name_len"] = cv
+        elif cf == 4 and cw == 2:
+            raw_name = cv
+        elif cf == 5 and cw == 0:
+            desc["sample_count"] = cv
+    if raw_id is not None:
+        ilen = desc.get("id_len")
+        if ilen is None:
+            sliced = raw_id.rstrip(b"\x00")
+        elif isinstance(ilen, int) and not isinstance(ilen, bool) and 0 <= ilen <= len(raw_id):
+            sliced = raw_id[:ilen]
+        else:
+            desc["id_truncated"] = True
+            sliced = raw_id.rstrip(b"\x00")
+        desc["id"] = sliced.decode("utf-8", errors="replace")
+    if raw_name is not None:
+        nlen = desc.get("name_len")
+        if nlen is None:
+            sliced = raw_name.rstrip(b"\x00")
+        elif isinstance(nlen, int) and not isinstance(nlen, bool) and 0 <= nlen <= len(raw_name):
+            sliced = raw_name[:nlen]
+        else:
+            desc["name_truncated"] = True
+            sliced = raw_name.rstrip(b"\x00")
+        desc["name"] = sliced.decode("utf-8", errors="replace")
+    return desc
+
+
+def decode_trajectory_catalog_rsp(buf: bytes) -> dict[str, Any]:
+    header: dict[str, int] = {"seq_num": 0}
+    data: dict[str, Any] = {"descriptors": []}
+    for fnum, wtype, val in pb_parse_fields(buf):
+        if fnum == 1 and wtype == 2:
+            header = _decode_wire_header(val)
+        elif fnum == 2 and wtype == 2:
+            for df, dw, dv in pb_parse_fields(val):
+                if df == 1 and dw == 0:
+                    data["trajectory_count"] = dv
+                elif df == 7 and dw == 2:
+                    data["descriptors"].append(_decode_trajectory_descriptor(dv))
+                elif df == 8 and dw == 0:
+                    data["catalog_format_version"] = dv
+                elif df == 9 and dw == 0:
+                    data["ret_code"] = dv
+    return {"header": header, "data": data}
+
+
+def encode_wifi_switch_result_req(seq_num: int) -> bytes:
+    return pb_bytes_field(1, _wire_header(seq_num)) + pb_bytes_field(
+        2, pb_bytes_field(1, WIFI_SWITCH_RESV_WIRE)
+    )
+
+
+def decode_wifi_switch_result_rsp(buf: bytes) -> dict[str, Any]:
+    header: dict[str, int] = {"seq_num": 0}
+    data: dict[str, Any] = {}
+    for fnum, wtype, val in pb_parse_fields(buf):
+        if fnum == 1 and wtype == 2:
+            header = _decode_wire_header(val)
+        elif fnum == 2 and wtype == 2:
+            for df, dw, dv in pb_parse_fields(val):
+                if df == 1 and dw == 0:
+                    data["valid"] = bool(dv)
+                elif df == 2 and dw == 0:
+                    data["pending"] = bool(dv)
+                elif df == 3 and dw == 0:
+                    data["result"] = dv
+                elif df == 4 and dw == 0:
+                    data["current_mode"] = dv
+                    data["current_mode_name"] = WIFI_MODES.get(dv, f"unknown({dv})")
+                elif df == 5 and dw == 2:
+                    data["resv_hex"] = dv.hex()
+    return {"header": header, "data": data}
+
+
 def _validate_http_host(host: str) -> str:
     if (
         not isinstance(host, str)
@@ -2257,6 +2810,112 @@ class BeniE2eClient:
         res["data"]["echo_match"] = hmac.compare_digest(echo_hex, payload.hex())
         return res
 
+    def device_attest(
+        self, challenge: bytes | None = None, *, include_cert_b64: bool = False
+    ) -> dict[str, Any]:
+        if challenge is None:
+            chal = os.urandom(ATTEST_CHALLENGE_LEN)
+        elif isinstance(challenge, (bytes, bytearray)):
+            chal = bytes(challenge)
+        else:
+            raise MdTsError(f"challenge must be exact {ATTEST_CHALLENGE_LEN} bytes")
+        if len(chal) != ATTEST_CHALLENGE_LEN:
+            raise MdTsError(f"challenge must be exact {ATTEST_CHALLENGE_LEN} bytes")
+        seq = self._next_seq()
+        res = self._rpc(
+            TOPIC_DEVICE_ATTEST_REQ,
+            TOPIC_DEVICE_ATTEST_RSP,
+            encode_device_attest_req(seq, chal),
+            lambda b: decode_device_attest_rsp(b, include_cert_b64=True),
+            seq,
+        )
+        data = res.setdefault("data", {})
+        data["challenge_hex"] = chal.hex()
+        verified = False
+        cert_b64 = data.get("cert_der_b64")
+        sig_hex = data.get("signature_hex")
+        if (
+            data.get("ret_code") == 0
+            and "cert_parse_error" not in data
+            and isinstance(cert_b64, str)
+            and isinstance(sig_hex, str)
+        ):
+            try:
+                cert_der = base64.b64decode(cert_b64, validate=True)
+                sig_raw = bytes.fromhex(sig_hex)
+            except ValueError:
+                cert_der = b""
+                sig_raw = b""
+            verified = verify_device_attestation(cert_der, sig_raw, chal, self._crypto)
+        data["signature_verified"] = verified
+        if not include_cert_b64:
+            data.pop("cert_der_b64", None)
+        return res
+
+    def get_accessory_list(self, filter_type: int = 0) -> dict[str, Any]:
+        seq = self._next_seq()
+        return self._rpc(
+            TOPIC_ACCESSORY_LIST_REQ,
+            TOPIC_ACCESSORY_LIST_RSP,
+            encode_accessory_list_req(seq, filter_type=filter_type),
+            decode_accessory_list_rsp,
+            seq,
+        )
+
+    def get_pnl_mode(self) -> dict[str, Any]:
+        seq = self._next_seq()
+        return self._rpc(
+            TOPIC_PNL_MODE_QUERY_REQ,
+            TOPIC_PNL_MODE_QUERY_RSP,
+            encode_pnl_mode_query_req(seq),
+            decode_pnl_mode_query_rsp,
+            seq,
+        )
+
+    def get_camera_pre_record(self) -> dict[str, Any]:
+        seq = self._next_seq()
+        return self._rpc(
+            TOPIC_CAMERA_PRE_RECORD_GET_REQ,
+            TOPIC_CAMERA_PRE_RECORD_GET_RSP,
+            encode_camera_pre_record_get_req(seq),
+            decode_camera_pre_record_get_rsp,
+            seq,
+        )
+
+    def get_game_menu(self, version: int = 1) -> dict[str, Any]:
+        seq = self._next_seq()
+        return self._rpc(
+            TOPIC_GAME_MENU_GET_REQ,
+            TOPIC_GAME_MENU_GET_RSP,
+            encode_game_menu_get_req(seq, version=version),
+            decode_game_menu_get_rsp,
+            seq,
+        )
+
+    def get_trajectory_catalog(
+        self, version: int = 2, client_request_id: int = 1
+    ) -> dict[str, Any]:
+        seq = self._next_seq()
+        return self._rpc(
+            TOPIC_TRAJECTORY_CATALOG_REQ,
+            TOPIC_TRAJECTORY_CATALOG_RSP,
+            encode_trajectory_catalog_req(
+                seq, version=version, client_request_id=client_request_id
+            ),
+            decode_trajectory_catalog_rsp,
+            seq,
+        )
+
+    def get_wifi_switch_result(self) -> dict[str, Any]:
+        seq = self._next_seq()
+        return self._rpc(
+            TOPIC_WIFI_SWITCH_RESULT_REQ,
+            TOPIC_WIFI_SWITCH_RESULT_RSP,
+            encode_wifi_switch_result_req(seq),
+            decode_wifi_switch_result_rsp,
+            seq,
+        )
+
     def capture_hms_snapshot(self, *, duration: float = 2.0) -> dict[str, Any] | None:
         """Passively wait up to `duration` seconds for one HMS active_snapshot broadcast."""
         if not math.isfinite(duration) or duration < 0:
@@ -2297,6 +2956,7 @@ class BeniE2eClient:
         partitions: list[str] | tuple[str, ...] = ("mondo", "system", "boot", "private"),
         include_all_params: bool = False,
         include_modules: bool = False,
+        include_extended: bool = False,
         include_pem: bool = False,
         hms_seconds: float = 2.0,
         config_host: str | None = CONFIG_AGENT_DEFAULT_HOST,
@@ -2342,6 +3002,16 @@ class BeniE2eClient:
                 key: _safe(lambda c=cat, i=pid: self.get_parameter(c, i))
                 for (cat, pid), (key, _) in sorted(PARAM_CENTER_CATALOG.items())
             }
+        if include_extended:
+            out["extended"] = {
+                "device_attest": _safe(lambda: self.device_attest(include_cert_b64=False)),
+                "accessory_list": _safe(self.get_accessory_list),
+                "pnl_mode": _safe(self.get_pnl_mode),
+                "camera_pre_record": _safe(self.get_camera_pre_record),
+                "game_menu": _safe(self.get_game_menu),
+                "trajectory_catalog": _safe(self.get_trajectory_catalog),
+                "wifi_switch_result": _safe(self.get_wifi_switch_result),
+            }
         if hms_seconds > 0:
             hms = self.capture_hms_snapshot(duration=hms_seconds)
             out["hms_active_snapshot"] = hms if hms is not None else {"status": "no_broadcast_received"}
@@ -2379,6 +3049,23 @@ def _run_selftest(crypto_pref: str) -> dict[str, Any]:
 
     bus = LoopbackBus()
     server_state: dict[str, Any] = {"session": None}
+    # Synthetic throwaway self-signed P-256 cert (CN=SELFTEST-BENI) & ECDSA-SHA256 sig over 0x42*32.
+    selftest_attest_cert_der = base64.b64decode(
+        "MIIBhTCCASugAwIBAgIUSYbd8mv9AdZx6OzBrpT/DoOuhr0wCgYIKoZIzj0EAwIw"
+        "GDEWMBQGA1UEAwwNU0VMRlRFU1QtQkVOSTAeFw0yNjEyMDcwNjA2MzVaFw0zNjEy"
+        "MDQwNjA2MzVaMBgxFjAUBgNVBAMMDVNFTEZURVNULUJFTkkwWTATBgcqhkjOPQIB"
+        "BggqhkjOPQMBBwNCAATSSTOg+pZswvo0GyCD3bk4PGR2p3oAvbkAHmzauDDDFYNO"
+        "4tHQW8uu5lGf1BfzkZvGkbPj2463INGSsorkIMbAo1MwUTAdBgNVHQ4EFgQUHnkn"
+        "7T22eY9Y9t8ANQVqfiQLpbIwHwYDVR0jBBgwFoAUHnkn7T22eY9Y9t8ANQVqfiQL"
+        "pbIwDwYDVR0TAQH/BAUwAwEB/zAKBggqhkjOPQQDAgNIADBFAiBS//rHr9C++Vt6"
+        "g7vESrwU/Yg8wopgobsOYQv7nPln0QIhAP0JBaW2Azhnx35ej9ckZX3O5TD3IC/y"
+        "7/unwZwvJaud"
+    )
+    selftest_attest_sig_raw = bytes.fromhex(
+        "bcded1647c2a74e0f3acc1a3292ac77347ea4f5f4e7918ae9873ca3ebb1ce808"
+        "66bba3e7d75682828a760bf5407a9fa85d167d830e077e3b6f82f7792dcf4761"
+    )
+    selftest_attest_chal = b"\x42" * ATTEST_CHALLENGE_LEN
 
     def on_app_msg(topic: str, wire_payload: bytes) -> None:
         if topic == TOPIC_APP_SESSION:
@@ -2586,6 +3273,106 @@ def _run_selftest(crypto_pref: str) -> dict[str, Any]:
                 TOPIC_PING_RSP,
                 wrap_zenoh_encrypted(sess.encrypt_message(TOPIC_PING_RSP, rsp)),
             )
+        elif topic == TOPIC_DEVICE_ATTEST_REQ:
+            inner_fields = dict((f, v) for f, _, v in pb_parse_fields(req_fields.get(2, b"")))
+            chal = inner_fields.get(1)
+            _require(isinstance(chal, bytes) and len(chal) == ATTEST_CHALLENGE_LEN, "challenge must be 32 bytes")
+            rsp_data = (
+                pb_varint_field(1, 0)
+                + pb_varint_field(2, len(selftest_attest_cert_der))
+                + pb_bytes_field(3, selftest_attest_cert_der)
+                + pb_bytes_field(4, selftest_attest_sig_raw)
+            )
+            rsp = pb_bytes_field(1, _wire_header(seq)) + pb_bytes_field(2, rsp_data)
+            bus.publish(
+                TOPIC_DEVICE_ATTEST_RSP,
+                wrap_zenoh_encrypted(sess.encrypt_message(TOPIC_DEVICE_ATTEST_RSP, rsp)),
+            )
+        elif topic == TOPIC_ACCESSORY_LIST_REQ:
+            sn = b"SELFTESTACC00001"
+            body = bytes([1, 0x07, 0x01, 0]) + struct.pack("<I", 1700000000) + bytes([len(sn)]) + sn
+            entries = bytes([len(body)]) + body
+            rsp_data = (
+                pb_varint_field(1, 0)
+                + pb_varint_field(2, 1)
+                + pb_varint_field(3, len(entries))
+                + pb_bytes_field(4, entries)
+            )
+            rsp = pb_bytes_field(1, _wire_header(seq)) + pb_bytes_field(2, rsp_data)
+            bus.publish(
+                TOPIC_ACCESSORY_LIST_RSP,
+                wrap_zenoh_encrypted(sess.encrypt_message(TOPIC_ACCESSORY_LIST_RSP, rsp)),
+            )
+        elif topic == TOPIC_PNL_MODE_QUERY_REQ:
+            rsp_data = (
+                pb_varint_field(1, 0)
+                + pb_varint_field(2, 0)
+                + pb_varint_field(3, 0)
+                + pb_varint_field(4, 0)
+            )
+            rsp = pb_bytes_field(1, _wire_header(seq)) + pb_bytes_field(2, rsp_data)
+            bus.publish(
+                TOPIC_PNL_MODE_QUERY_RSP,
+                wrap_zenoh_encrypted(sess.encrypt_message(TOPIC_PNL_MODE_QUERY_RSP, rsp)),
+            )
+        elif topic == TOPIC_CAMERA_PRE_RECORD_GET_REQ:
+            rsp_data = pb_varint_field(2, 0) + pb_varint_field(3, 0) + pb_varint_field(4, 30)
+            rsp = pb_bytes_field(1, _wire_header(seq)) + pb_bytes_field(2, rsp_data)
+            bus.publish(
+                TOPIC_CAMERA_PRE_RECORD_GET_RSP,
+                wrap_zenoh_encrypted(sess.encrypt_message(TOPIC_CAMERA_PRE_RECORD_GET_RSP, rsp)),
+            )
+        elif topic == TOPIC_GAME_MENU_GET_REQ:
+            cfg = (
+                pb_varint_field(1, 1)
+                + pb_varint_field(2, 1)
+                + pb_varint_field(3, 2751014557)
+                + pb_bytes_field(4, bytes([16, 18, 17, 21, 0]))
+                + pb_bytes_field(5, bytes([20]))
+            )
+            rsp_data = (
+                pb_varint_field(1, 0)
+                + pb_bytes_field(2, cfg)
+                + pb_bytes_field(3, bytes([16, 18, 17, 21, 0]))
+                + pb_varint_field(4, 0)
+            )
+            rsp = pb_bytes_field(1, _wire_header(seq)) + pb_bytes_field(2, rsp_data)
+            bus.publish(
+                TOPIC_GAME_MENU_GET_RSP,
+                wrap_zenoh_encrypted(sess.encrypt_message(TOPIC_GAME_MENU_GET_RSP, rsp)),
+            )
+        elif topic == TOPIC_TRAJECTORY_CATALOG_REQ:
+            desc = (
+                pb_varint_field(1, 4)
+                + pb_bytes_field(2, b"trj1")
+                + pb_varint_field(3, 4)
+                + pb_bytes_field(4, b"demo")
+                + pb_varint_field(5, 120)
+            )
+            rsp_data = (
+                pb_varint_field(1, 1)
+                + pb_bytes_field(7, desc)
+                + pb_varint_field(8, 2)
+                + pb_varint_field(9, 0)
+            )
+            rsp = pb_bytes_field(1, _wire_header(seq)) + pb_bytes_field(2, rsp_data)
+            bus.publish(
+                TOPIC_TRAJECTORY_CATALOG_RSP,
+                wrap_zenoh_encrypted(sess.encrypt_message(TOPIC_TRAJECTORY_CATALOG_RSP, rsp)),
+            )
+        elif topic == TOPIC_WIFI_SWITCH_RESULT_REQ:
+            rsp_data = (
+                pb_varint_field(1, 0)
+                + pb_varint_field(2, 0)
+                + pb_varint_field(3, 0)
+                + pb_varint_field(4, 1)
+                + pb_bytes_field(5, b"\x00\x00\x00\x00")
+            )
+            rsp = pb_bytes_field(1, _wire_header(seq)) + pb_bytes_field(2, rsp_data)
+            bus.publish(
+                TOPIC_WIFI_SWITCH_RESULT_RSP,
+                wrap_zenoh_encrypted(sess.encrypt_message(TOPIC_WIFI_SWITCH_RESULT_RSP, rsp)),
+            )
 
     bus.subscribe("app/**", on_app_msg)
     km = E2eKeyMaterial(
@@ -2611,6 +3398,14 @@ def _run_selftest(crypto_pref: str) -> dict[str, Any]:
         hw = client.get_hardware_snapshot()
         sw = client.get_software_snapshot()
         pong = client.ping(b"\x11" * 16)
+        attest = client.device_attest(selftest_attest_chal)
+        attest_bad = client.device_attest(b"\x99" * ATTEST_CHALLENGE_LEN)
+        acclist = client.get_accessory_list()
+        pnl = client.get_pnl_mode()
+        prerec = client.get_camera_pre_record()
+        gmenu = client.get_game_menu()
+        tcat = client.get_trajectory_catalog()
+        wifisw = client.get_wifi_switch_result()
         _require(ver["data"].get("firmware_version") == "26.10.28.04", "firmware_version mismatch")
         _require(ver["data"].get("loader_version") == "00.00.00.00", "loader_version mismatch")
         _require(cinfo["data"].get("is_encrypted") == 1, "is_encrypted mismatch")
@@ -2627,6 +3422,18 @@ def _run_selftest(crypto_pref: str) -> dict[str, Any]:
         _require(hw["data"]["camera_manual_iso"]["values"] == [100, 200, 400], "hw_snapshot ISO mismatch")
         _require(sw["data"].get("local_http_version") == 2, "sw_snapshot local_http mismatch")
         _require(pong["data"].get("echo_match") is True, "ping echo mismatch")
+        _require(attest["data"].get("signature_verified") is True, "device_attest verify failed")
+        _require(attest_bad["data"].get("signature_verified") is False, "device_attest bad challenge accepted")
+        _require(
+            acclist["data"]["entries"][0]["sn"] == "SELFTESTACC00001"
+            and acclist["data"]["entries"][0]["host_id"] == "0x0701",
+            "accessory_list mismatch",
+        )
+        _require(pnl["data"].get("current_pnl_mode") == 0, "pnl_mode mismatch")
+        _require(prerec["data"].get("duration_s") == 30 and prerec["data"].get("enabled") is False, "pre_record mismatch")
+        _require(gmenu["data"].get("effective_slots") == [16, 18, 17, 21, 0], "game_menu mismatch")
+        _require(tcat["data"]["descriptors"][0]["id"] == "trj1", "trajectory_catalog mismatch")
+        _require(wifisw["data"].get("current_mode_name") == "ap", "wifi_switch_result mismatch")
         return {
             "status": "ok",
             "crypto_backend": crypto.name,
@@ -2643,6 +3450,13 @@ def _run_selftest(crypto_pref: str) -> dict[str, Any]:
             "hardware_snapshot": hw["data"],
             "software_snapshot": sw["data"],
             "ping": pong["data"],
+            "device_attest": attest["data"],
+            "accessory_list": acclist["data"],
+            "pnl_mode": pnl["data"],
+            "camera_pre_record": prerec["data"],
+            "game_menu": gmenu["data"],
+            "trajectory_catalog": tcat["data"],
+            "wifi_switch_result": wifisw["data"],
         }
     finally:
         client.close()
@@ -2718,6 +3532,22 @@ def _uint8_arg(raw: str) -> int:
     if not (0 <= v <= 255):
         raise argparse.ArgumentTypeError(f"must be uint8 (0..255), got {v}")
     return v
+
+
+def _hex32_arg(raw: str) -> bytes:
+    s = raw.strip()
+    if s.lower().startswith("0x"):
+        s = s[2:]
+    if not _HEX32_RE.match(s):
+        raise argparse.ArgumentTypeError(
+            f"must be {ATTEST_CHALLENGE_LEN * 2} contiguous ASCII hex chars ({ATTEST_CHALLENGE_LEN} bytes)"
+        )
+    out = bytes.fromhex(s)
+    if len(out) != ATTEST_CHALLENGE_LEN:
+        raise argparse.ArgumentTypeError(
+            f"must decode to {ATTEST_CHALLENGE_LEN} bytes, got {len(out)}"
+        )
+    return out
 
 
 def _ascii_partition_name(raw: str) -> str:
@@ -2843,6 +3673,25 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("get-capabilities", help="Query hardware_snapshot and software_snapshot")
     sub.add_parser("ping", help="Send 16-byte echo ping via common/ping_req")
 
+    p_att = sub.add_parser("device-attest", help="Run OP-TEE challenge-response attestation & verify leaf P-256 signature (leaf possession only)")
+    p_att.add_argument("--challenge-hex", type=_hex32_arg, default=None, help="Optional 32-byte hex challenge")
+    p_att.add_argument("--include-cert-b64", action="store_true", help="Include base64 DER leaf certificate")
+
+    p_acc = sub.add_parser("get-accessory-list", help="Query common/accessory_list_req (paired accessories/RCs)")
+    p_acc.add_argument("--filter-type", type=_uint8_arg, default=0, help="Accessory filter type (uint8, default 0)")
+
+    sub.add_parser("get-pnl-mode", help="Query pnl/mode_query_req")
+    sub.add_parser("get-pre-record", help="Query camera/pre_record_get_req")
+
+    p_gm = sub.add_parser("get-game-menu", help="Query game/menu_get_req")
+    p_gm.add_argument("--version", type=_uint16_arg, default=1, help="Menu schema version (uint16, default 1)")
+
+    p_tc = sub.add_parser("get-trajectory-catalog", help="Query camera/relative_trajectory_replay_catalog_query_req")
+    p_tc.add_argument("--version", type=_uint8_arg, default=2, help="Catalog format version (uint8, default 2)")
+    p_tc.add_argument("--request-id", type=_uint32_arg, default=1, help="Client request ID (uint32, default 1)")
+
+    sub.add_parser("get-wifi-switch-result", help="Query nm/wifi_switch_to_station_result_req")
+
     p_cfg = sub.add_parser("config-health", help="Read-only GET /config/v1/local/health on Beni :8010")
     p_cfg.add_argument("--host", type=_host_arg, default=CONFIG_AGENT_DEFAULT_HOST, help="Robot IP/host (default: 192.168.7.1)")
     p_cfg.add_argument("--port", type=_port_arg, default=CONFIG_AGENT_DEFAULT_PORT, help="config_agent port (default: 8010)")
@@ -2860,6 +3709,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_t1.add_argument("--all-params", action="store_true", help="Query all 23 whitelisted param_center keys")
     p_t1.add_argument("--all-modules", action="store_true", help="Query all 8 core lz110 MCU/SoC module versions")
+    p_t1.add_argument("--extended", action="store_true", help="Include the 7 extended read-only RPCs (attest, accessories, PNL, pre-record, game menu, trajectory catalog, Wi-Fi switch)")
     p_t1.add_argument("--include-pem", action="store_true", help="Include full local HTTPS PEM cert chain")
     p_t1.add_argument("--hms-seconds", type=_finite_nonneg_float, default=2.0, help="Passive HMS snapshot wait seconds (default: 2.0)")
     p_t1.add_argument("--config-host", type=_host_arg, default=CONFIG_AGENT_DEFAULT_HOST, help="config_agent host (default: 192.168.7.1)")
@@ -2947,11 +3797,30 @@ def main(argv: list[str] | None = None) -> int:
             }
         elif args.cmd == "ping":
             out = client.ping()
+        elif args.cmd == "device-attest":
+            out = client.device_attest(
+                challenge=args.challenge_hex, include_cert_b64=args.include_cert_b64
+            )
+        elif args.cmd == "get-accessory-list":
+            out = client.get_accessory_list(filter_type=args.filter_type)
+        elif args.cmd == "get-pnl-mode":
+            out = client.get_pnl_mode()
+        elif args.cmd == "get-pre-record":
+            out = client.get_camera_pre_record()
+        elif args.cmd == "get-game-menu":
+            out = client.get_game_menu(version=args.version)
+        elif args.cmd == "get-trajectory-catalog":
+            out = client.get_trajectory_catalog(
+                version=args.version, client_request_id=args.request_id
+            )
+        elif args.cmd == "get-wifi-switch-result":
+            out = client.get_wifi_switch_result()
         elif args.cmd == "tier1-probe":
             out = client.tier1_probe(
                 partitions=args.partitions,
                 include_all_params=args.all_params,
                 include_modules=args.all_modules,
+                include_extended=args.extended,
                 include_pem=args.include_pem,
                 hms_seconds=args.hms_seconds,
                 config_host=None if args.skip_config_health else args.config_host,
