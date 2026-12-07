@@ -94,7 +94,13 @@ SERVER_HELLO_LEN = 0x3F          # 3 + 16 + 4 + 32 + 8 = 63 bytes
 MAX_QUEUE_ITEMS = 64
 
 _URLSAFE_B64_RE = re.compile(r"\A[A-Za-z0-9_-]+={0,2}\Z")
-_PRINTABLE_ASCII_RE = re.compile(r"\A[\x20-\x7e]{1,64}\Z")
+_PRINTABLE_ASCII_RE = re.compile(r"\A[\x20-\x7e]{1,31}\Z")
+
+# Partitions that exist as A/B slots on X5 eMMC (md_sys 0x4272a8 expects slot 1=A or 2=B;
+# singleton partitions like private/internal/blackbox/misc/miniboot expect slot 0=NONE).
+AB_PARTITIONS = frozenset({"mondo", "hbre", "system", "boot", "vbmeta", "uboot"})
+PARTITION_NAME_WIRE_LEN = 32
+PARTITION_RESERVED_WIRE = b"\x00\x00\x00"
 
 
 class MdTsError(Exception):
@@ -1143,6 +1149,18 @@ def _safe_ascii_or_hex(raw: bytes) -> str:
     return raw.hex()
 
 
+def _format_version_quad(raw: bytes) -> str:
+    """Format fixed 4-byte [major, minor, patch, build] version arrays as AA.BB.CC.DD."""
+    if len(raw) == 4:
+        return f"{raw[0]:02d}.{raw[1]:02d}.{raw[2]:02d}.{raw[3]:02d}"
+    return _safe_ascii_or_hex(raw)
+
+
+def default_slot_for_partition(name: str) -> int:
+    """Return default md_sys partition slot (1=A for A/B partitions, 0=NONE for singletons)."""
+    return 1 if name in AB_PARTITIONS else 0
+
+
 def encode_get_version_req(seq_num: int) -> bytes:
     return pb_bytes_field(1, _wire_header(seq_num)) + pb_bytes_field(2, b"")
 
@@ -1165,9 +1183,11 @@ def decode_get_version_rsp(buf: bytes) -> dict[str, Any]:
                     data["hardware_version"] = _safe_ascii_or_hex(dv)
                     data["hardware_version_hex"] = dv.hex()
                 elif df == 5 and dw == 2:
-                    data["loader_version"] = _safe_ascii_or_hex(dv)
+                    data["loader_version"] = _format_version_quad(dv)
+                    data["loader_version_hex"] = dv.hex()
                 elif df == 6 and dw == 2:
-                    data["firmware_version"] = _safe_ascii_or_hex(dv)
+                    data["firmware_version"] = _format_version_quad(dv)
+                    data["firmware_version_hex"] = dv.hex()
                 elif df == 7 and dw == 0:
                     data["is_mass_product"] = dv
     return {"header": header, "data": data}
@@ -1199,13 +1219,22 @@ def decode_get_crypto_info_rsp(buf: bytes) -> dict[str, Any]:
 
 
 def encode_get_partition_size_req(seq_num: int, name: str, slot: int | None = None) -> bytes:
+    """Encode CommonGetPartitionSizeReq matching md_videotrans 0x6369ac strict checks:
+    field 1: exact 32-byte NUL-padded ASCII name
+    field 2: required present uint8 slot (0=NONE, 1=A, 2=B)
+    field 3: exact 3-byte zero reserved buffer
+    """
     if not _PRINTABLE_ASCII_RE.match(name):
-        raise MdTsError("partition name must be 1..64 printable ASCII characters")
-    inner = pb_bytes_field(1, name.encode("ascii"))
-    if slot is not None:
-        if not (0 <= slot <= 0xFFFFFFFF):
-            raise MdTsError("slot must be uint32")
-        inner += pb_varint_field(2, slot)
+        raise MdTsError("partition name must be 1..31 printable ASCII characters")
+    resolved_slot = default_slot_for_partition(name) if slot is None else slot
+    if not isinstance(resolved_slot, int) or isinstance(resolved_slot, bool) or not (0 <= resolved_slot <= 255):
+        raise MdTsError("slot must be uint8 (0..255)")
+    padded_name = name.encode("ascii").ljust(PARTITION_NAME_WIRE_LEN, b"\x00")
+    inner = (
+        pb_bytes_field(1, padded_name)
+        + pb_varint_field(2, resolved_slot)
+        + pb_bytes_field(3, PARTITION_RESERVED_WIRE)
+    )
     return pb_bytes_field(1, _wire_header(seq_num)) + pb_bytes_field(2, inner)
 
 
@@ -1266,9 +1295,11 @@ def decode_get_module_version_rsp(buf: bytes) -> dict[str, Any]:
                 elif df == 6 and dw == 2:
                     data["hardware_version"] = _safe_ascii_or_hex(dv)
                 elif df == 7 and dw == 2:
-                    data["loader_version"] = _safe_ascii_or_hex(dv)
+                    data["loader_version"] = _format_version_quad(dv)
+                    data["loader_version_hex"] = dv.hex()
                 elif df == 8 and dw == 2:
-                    data["firmware_version"] = _safe_ascii_or_hex(dv)
+                    data["firmware_version"] = _format_version_quad(dv)
+                    data["firmware_version_hex"] = dv.hex()
                 elif df == 9 and dw == 0:
                     data["is_mass_product"] = dv
     return {"header": header, "data": data}
@@ -1706,12 +1737,12 @@ def _run_selftest(crypto_pref: str) -> dict[str, Any]:
         if topic == TOPIC_GET_VERSION_REQ:
             rsp_data = (
                 pb_varint_field(1, 0)
-                + pb_varint_field(2, 26)
-                + pb_varint_field(3, 10)
-                + pb_bytes_field(4, b"0x3001")
-                + pb_bytes_field(5, b"uboot-selftest")
-                + pb_bytes_field(6, b"V26.10.28.04")
-                + pb_varint_field(7, 1)
+                + pb_varint_field(2, 1)
+                + pb_varint_field(3, 0)
+                + pb_bytes_field(4, b"0x3001".ljust(16, b"\x00"))
+                + pb_bytes_field(5, bytes([0, 0, 0, 0]))
+                + pb_bytes_field(6, bytes([26, 10, 28, 4]))
+                + pb_varint_field(7, 0)
             )
             rsp = pb_bytes_field(1, _wire_header(seq)) + pb_bytes_field(2, rsp_data)
             bus.publish(
@@ -1721,8 +1752,8 @@ def _run_selftest(crypto_pref: str) -> dict[str, Any]:
         elif topic == TOPIC_GET_CRYPTO_INFO_REQ:
             rsp_data = (
                 pb_varint_field(1, 0)
-                + pb_varint_field(2, 1)
-                + pb_varint_field(3, 0)
+                + pb_varint_field(2, 2)
+                + pb_varint_field(3, 1)
                 + pb_bytes_field(4, b"lz100-PRE-20260601-001")
             )
             rsp = pb_bytes_field(1, _wire_header(seq)) + pb_bytes_field(2, rsp_data)
@@ -1731,11 +1762,24 @@ def _run_selftest(crypto_pref: str) -> dict[str, Any]:
                 wrap_zenoh_encrypted(sess.encrypt_message(TOPIC_GET_CRYPTO_INFO_RSP, rsp)),
             )
         elif topic == TOPIC_GET_PARTITION_SIZE_REQ:
+            inner_fields = dict((f, v) for f, _, v in pb_parse_fields(req_fields.get(2, b"")))
+            _require(
+                isinstance(inner_fields.get(1), bytes) and len(inner_fields[1]) == 32,
+                "get_partition_size_req name must be 32 bytes",
+            )
+            _require(
+                isinstance(inner_fields.get(2), int) and 0 <= inner_fields[2] <= 255,
+                "get_partition_size_req slot must be present uint8",
+            )
+            _require(
+                inner_fields.get(3) == b"\x00\x00\x00",
+                "get_partition_size_req reserved must be 3 zero bytes",
+            )
             rsp_data = (
                 pb_varint_field(1, 0)
                 + pb_varint_field(2, 1)
-                + pb_varint_field(3, 0)
-                + pb_varint_field(4, 0)
+                + pb_varint_field(3, 1)
+                + pb_varint_field(4, inner_fields[2])
                 + pb_varint_field(5, 1073741824)
             )
             rsp = pb_bytes_field(1, _wire_header(seq)) + pb_bytes_field(2, rsp_data)
@@ -1748,7 +1792,8 @@ def _run_selftest(crypto_pref: str) -> dict[str, Any]:
                 pb_varint_field(1, 0)
                 + pb_varint_field(2, 0)
                 + pb_varint_field(3, 7)
-                + pb_bytes_field(8, b"26.10.19.52")
+                + pb_bytes_field(7, bytes([0, 0, 0, 1]))
+                + pb_bytes_field(8, bytes([26, 10, 19, 52]))
             )
             rsp = pb_bytes_field(1, _wire_header(seq)) + pb_bytes_field(2, rsp_data)
             bus.publish(
@@ -1770,11 +1815,13 @@ def _run_selftest(crypto_pref: str) -> dict[str, Any]:
         sess = client.handshake()
         ver = client.get_version()
         cinfo = client.get_crypto_info()
-        psize = client.get_partition_size("mondo", slot=0)
+        psize = client.get_partition_size("mondo")
         mver = client.get_module_version(sender=0, receiver=7)
-        _require(ver["data"].get("firmware_version") == "V26.10.28.04", "firmware_version mismatch")
-        _require(cinfo["data"].get("is_encrypted") == 0, "is_encrypted mismatch")
+        _require(ver["data"].get("firmware_version") == "26.10.28.04", "firmware_version mismatch")
+        _require(ver["data"].get("loader_version") == "00.00.00.00", "loader_version mismatch")
+        _require(cinfo["data"].get("is_encrypted") == 1, "is_encrypted mismatch")
         _require(cinfo["data"].get("batch_id") == "lz100-PRE-20260601-001", "batch_id mismatch")
+        _require(psize["data"].get("slot") == 1, "default A/B slot mismatch")
         _require(psize["data"].get("size_bytes") == 1073741824, "size_bytes mismatch")
         _require(mver["data"].get("firmware_version") == "26.10.19.52", "module_version mismatch")
         return {
@@ -1825,12 +1872,42 @@ def _uint32_arg(raw: str) -> int:
     return v
 
 
+def _uint8_arg(raw: str) -> int:
+    try:
+        v = int(raw, 0)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid integer: {raw!r}") from exc
+    if not (0 <= v <= 255):
+        raise argparse.ArgumentTypeError(f"must be uint8 (0..255), got {v}")
+    return v
+
+
 def _ascii_partition_name(raw: str) -> str:
     if not _PRINTABLE_ASCII_RE.match(raw):
         raise argparse.ArgumentTypeError(
-            "partition name must be 1..64 printable ASCII characters"
+            "partition name must be 1..31 printable ASCII characters"
         )
     return raw
+
+
+def _load_telemetry_module() -> Any | None:
+    """Load sibling tools/beni_telemetry.py safely even under python3 -I."""
+    import importlib.util
+
+    telem_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beni_telemetry.py")
+    if not os.path.isfile(telem_path):
+        return None
+    spec = importlib.util.spec_from_file_location("beni_telemetry", telem_path)
+    if spec is None or spec.loader is None:
+        return None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["beni_telemetry"] = mod
+    try:
+        spec.loader.exec_module(mod)
+    except Exception:
+        sys.modules.pop("beni_telemetry", None)
+        return None
+    return mod
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1873,8 +1950,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument(
         "--settle-seconds",
         type=_finite_nonneg_float,
-        default=0.5,
-        help="Initial Zenoh declaration settle delay before handshake (default: 0.5)",
+        default=2.0,
+        help="Initial Zenoh declaration settle delay before handshake (default: 2.0)",
     )
 
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1901,20 +1978,42 @@ def build_parser() -> argparse.ArgumentParser:
         type=_ascii_partition_name,
         help="Partition name (e.g. mondo, system, private)",
     )
-    p_part.add_argument("--slot", type=_uint32_arg, default=None, help="Optional slot index (0 or 1)")
+    p_part.add_argument(
+        "--slot",
+        type=_uint8_arg,
+        default=None,
+        help="Optional slot index (0=NONE, 1=A, 2=B; auto-selected by partition type if omitted)",
+    )
 
     p_mod = sub.add_parser("get-module-version", help="Query common/get_module_version_req")
     p_mod.add_argument("--sender", type=_uint32_arg, default=None, help="Optional sender module ID")
     p_mod.add_argument("--receiver", type=_uint32_arg, default=None, help="Optional receiver module ID")
 
     p_listen = sub.add_parser(
-        "listen", help="Complete handshake and print decrypted device/** summaries"
+        "listen", help="Complete handshake and print decrypted device/** telemetry"
     )
     p_listen.add_argument(
         "--duration",
         type=_finite_nonneg_float,
         default=10.0,
         help="Seconds to listen (default: 10.0)",
+    )
+    fmt_group = p_listen.add_mutually_exclusive_group()
+    fmt_group.add_argument(
+        "--summary",
+        action="store_true",
+        help="Print compact one-line decoded summaries using beni_telemetry.py",
+    )
+    fmt_group.add_argument(
+        "--raw",
+        action="store_true",
+        help="Print raw hex prefixes instead of decoded telemetry objects",
+    )
+    p_listen.add_argument(
+        "--limit-per-topic",
+        type=_uint32_arg,
+        default=3,
+        help="Maximum lines printed per topic (0 = unlimited, default: 3)",
     )
     return ap
 
@@ -1966,16 +2065,43 @@ def main(argv: list[str] | None = None) -> int:
         elif args.cmd == "listen":
             counts: dict[str, int] = {}
             counts_lock = threading.Lock()
+            telem_mod = None if args.raw else _load_telemetry_module()
+            limit = args.limit_per_topic
 
             def _on_msg(topic: str, pt: bytes) -> None:
                 with counts_lock:
                     n = counts.get(topic, 0) + 1
                     counts[topic] = n
-                if n <= 3:
-                    print(
-                        json.dumps({"topic": topic, "len": len(pt), "prefix_hex": pt[:32].hex()}),
-                        flush=True,
-                    )
+                if limit != 0 and n > limit:
+                    return
+                if telem_mod is not None:
+                    try:
+                        decoded = telem_mod.decode_telemetry(topic, pt)
+                    except Exception as exc:
+                        print(
+                            json.dumps({"topic": topic, "len": len(pt), "decode_error": str(exc)}),
+                            flush=True,
+                        )
+                        return
+                    if decoded is not None:
+                        if args.summary:
+                            print(
+                                f"{topic}: {telem_mod.format_summary(topic, decoded)}",
+                                flush=True,
+                            )
+                        else:
+                            print(
+                                json.dumps(
+                                    {"topic": topic, "len": len(pt), "decoded": decoded},
+                                    allow_nan=False,
+                                ),
+                                flush=True,
+                            )
+                        return
+                print(
+                    json.dumps({"topic": topic, "len": len(pt), "prefix_hex": pt[:32].hex()}),
+                    flush=True,
+                )
 
             client.add_listener(_on_msg)
             try:
