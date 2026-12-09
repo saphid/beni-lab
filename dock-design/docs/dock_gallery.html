@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0;
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .section { margin-bottom: 16px; }
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .section-title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+    margin: 0;
+  }
+  .badge {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--success) 18%, transparent);
+    color: var(--success);
+  }
+  .badge-alt {
+    background: color-mix(in srgb, var(--info) 18%, transparent);
+    color: var(--info);
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 520px) {
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 8px;
+  }
+  .card img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    border-radius: calc(var(--radius) - 2px);
+    background: #f5f5f5;
+  }
+  .cap {
+    margin-top: 6px;
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+  }
+  .cap strong {
+    color: var(--foreground);
+    font-weight: 600;
+  }
+  .specs {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  th, td {
+    text-align: left;
+    padding: 5px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    font-size: 11px;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+  tr:last-child td { border-bottom: none; }
+</style>
+</head>
+<body>
+
+<div class="section">
+  <div class="section-head">
+    <h2 class="section-title">Design v2 — Low-Profile Floor Dock (No Backboard · Reverse-In Sentry)</h2>
+    <span class="badge">Recommended · 198 × 249 × 42 mm</span>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <img src="../renders/dock_v2_sentry_iso.png" alt="BeniDock v2 with Beni facing out into the room" />
+      <div class="cap"><strong>Docked Sentry Pose:</strong> Backs in facing the room. Motors off (0 W), 4K camera &amp; eyes stay aimed outward while charging at up to 45 W.</div>
+    </div>
+    <div class="card">
+      <img src="../renders/dock_v2_exploded.png" alt="BeniDock v2 exploded 3-piece modular assembly" />
+      <div class="cap"><strong>3-Piece Modular Print:</strong> 1-piece baseplate (slate), hollow pedestal for PD decoy + safety MOSFET (blue), 6 g caliper-tuned pogo insert (amber).</div>
+    </div>
+    <div class="card">
+      <img src="../renders/dock_v2_standing_side.png" alt="BeniDock v2 standing drive-in clearance" />
+      <div class="cap"><strong>Reverse-In Approach:</strong> Gentle 7° entry ramp; standing belly clears the 42 mm pedestal by <strong>+36 mm</strong> (+57 mm in tall stance).</div>
+    </div>
+    <div class="card">
+      <img src="../renders/dock_v2_folded_side.png" alt="BeniDock v2 folded docked charging pose" />
+      <div class="cap"><strong>Folded &amp; Charging:</strong> <code>fold()</code> lowers flat belly onto 42 mm deck, depressing weight-interlock switch + 5 A pogo pins.</div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-head">
+    <h2 class="section-title">Design v1 — Freestanding Dock With Optical ArUco Backboard</h2>
+    <span class="badge badge-alt">Optional Tower · 238 × 252 × 225 mm</span>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <img src="../renders/dock_v1_folded_iso.png" alt="BeniDock v1 forward-in with backboard" />
+      <div class="cap"><strong>Forward-In + Backboard:</strong> Adds bolt-on 225 mm tower holding 80 mm + 40 mm ArUco tags for freestanding placement away from any wall.</div>
+    </div>
+    <div class="card">
+      <img src="../renders/dock_v1_top.png" alt="BeniDock v1 top-down footprint" />
+      <div class="cap"><strong>Self-Centering Funnel:</strong> ±17.5 mm capture mouth narrows to ±2.5 mm wheel pockets (208 mm inner width for Beni's 203 mm tire span).</div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="specs">
+    <table>
+      <thead>
+        <tr><th>Spec</th><th>v2 Low-Profile (No Backboard)</th><th>v1 Optical Backboard</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Footprint (L × W × H)</td><td><code>198 × 249 × 42 mm</code> (~160 g PETG)</td><td><code>238 × 252 × 225 mm</code> (~320 g PETG)</td></tr>
+        <tr><td>Docking Direction</td><td>Reverse-in (sentry) or Forward-in</td><td>Forward-in (faces backboard)</td></tr>
+        <tr><td>Localization</td><td>Room ArUco tags + <code>macbook:8488</code> VLoc</td><td>On-dock 80 mm + 40 mm ArUco tower</td></tr>
+        <tr><td>Charging Interface</td><td>Factory bottom contacts (5 A pogo, 0 V empty)</td><td>Bottom contacts + optional rear USB-C arm</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+</body>
+</html>

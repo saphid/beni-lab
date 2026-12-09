@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Beni Room Scanner — Connection &amp; Spatial Studio</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- TOP COMMAND BAR -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <span class="brand-mark"></span>
+        <div>
+          <div class="brand-title">BENI <span class="brand-accent">ROOM SCANNER</span></div>
+          <div class="brand-sub">Wi-Fi Control · 360° Mapping · Spatial Explorer</div>
+        </div>
+      </div>
+
+      <button id="btn-open-connect" class="conn-chip" title="Open Connection Studio">
+        <span id="conn-dot" class="status-dot offline"></span>
+        <span id="conn-flow-label" class="conn-flow">NOT CONNECTED</span>
+        <span id="conn-host-label" class="conn-host">Click to connect</span>
+      </button>
+    </div>
+
+    <div class="topbar-telemetry" id="topbar-telemetry">
+      <div class="telem-pill">
+        <span class="telem-k">BATTERY</span>
+        <span class="telem-v" id="t-battery">—</span>
+      </div>
+      <div class="telem-pill">
+        <span class="telem-k">POSTURE</span>
+        <span class="telem-v" id="t-posture">—</span>
+      </div>
+      <div class="telem-pill">
+        <span class="telem-k">OBSTACLE</span>
+        <span class="telem-v" id="t-obstacle">—</span>
+      </div>
+      <div class="telem-pill">
+        <span class="telem-k">HEADING</span>
+        <span class="telem-v" id="t-heading">0°</span>
+      </div>
+      <div class="telem-pill">
+        <span class="telem-k">FRAMES RX</span>
+        <span class="telem-v" id="t-video-frames">0</span>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="btn-connect-cta" class="btn btn-secondary">Connect Beni</button>
+      <button id="btn-estop" class="btn btn-danger" title="Emergency Stop (Esc)">E-STOP</button>
+    </div>
+  </header>
+
+  <!-- CONTEXTUAL LIVE BANNER (BLE button hold, link warnings, errors) -->
+  <div id="alert-banner" class="alert-banner hidden" role="alert">
+    <div class="alert-banner-body">
+      <div id="alert-pulse" class="alert-pulse hidden"></div>
+      <div>
+        <div id="alert-title" class="alert-title"></div>
+        <div id="alert-msg" class="alert-msg"></div>
+        <div id="alert-hint" class="alert-hint"></div>
+      </div>
+    </div>
+    <div class="alert-actions">
+      <button id="btn-banner-sim-press" class="btn btn-warn btn-sm hidden">Simulate 5s Button Hold</button>
+      <button id="btn-banner-retry" class="btn btn-secondary btn-sm">Retry</button>
+      <button id="btn-banner-open-conn" class="btn btn-secondary btn-sm">Setup</button>
+      <button id="btn-banner-dismiss" class="btn btn-ghost btn-sm">Dismiss</button>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="workspace">
+    <!-- LEFT SIDEBAR: LIVE FPV + MISSION CONTROL + ARCHIVE -->
+    <aside class="sidebar">
+      <!-- LIVE FPV CAMERA -->
+      <section class="panel fpv-panel">
+        <div class="panel-header">
+          <div class="panel-title-row">
+            <h2>Live Camera</h2>
+            <span id="fpv-badge" class="badge badge-muted">OFFLINE</span>
+          </div>
+          <label class="toggle-inline">
+            <input type="checkbox" id="chk-fpv-hud" checked />
+            <span>HUD</span>
+          </label>
+        </div>
+
+        <div class="fpv-stage">
+          <canvas id="fpv-canvas" width="640" height="360"></canvas>
+          <div id="fpv-offline-overlay" class="fpv-offline-overlay">
+            <div class="fpv-offline-icon">◎</div>
+            <div class="fpv-offline-title">No live video feed</div>
+            <div class="fpv-offline-sub">Connect Beni over Wi-Fi, Bluetooth, USB-C, or start the 3D Simulator to stream camera frames.</div>
+            <div class="fpv-offline-btns">
+              <button id="btn-fpv-connect" class="btn btn-primary btn-sm">Open Connection Studio</button>
+              <button id="btn-fpv-sim" class="btn btn-secondary btn-sm">Try 3D Simulator</button>
+            </div>
+          </div>
+          <div id="fpv-scan-pill" class="fpv-scan-pill hidden">
+            <span class="rec-dot"></span>
+            <span id="fpv-scan-pill-text">SCANNING</span>
+          </div>
+        </div>
+
+        <div class="quick-controls">
+          <button id="btn-stand" class="btn btn-secondary btn-sm" title="Stand Beni up">Stand</button>
+          <button id="btn-sit" class="btn btn-secondary btn-sm" title="Fold / Sit down">Sit</button>
+          <button id="btn-snap-one" class="btn btn-secondary btn-sm" title="Capture a single waypoint frame">Snap</button>
+          <button id="btn-sweep-here" class="btn btn-secondary btn-sm" title="Run a 360° sweep at current spot">360° Here</button>
+          <button id="btn-stop-motion" class="btn btn-ghost btn-sm" title="Stop all motion">Stop</button>
+        </div>
+
+        <details class="manual-drive-details">
+          <summary>Manual Teleop &amp; Gimbal <span class="muted-inline">(WASD / Arrows while focused)</span></summary>
+          <div class="drive-grid">
+            <div class="dpad">
+              <button class="dpad-btn empty" disabled></button>
+              <button class="dpad-btn" data-joy="0,0.35,0,0" title="Forward (W)">▲</button>
+              <button class="dpad-btn empty" disabled></button>
+              <button class="dpad-btn" data-joy="0,0,-0.55,0" title="Turn Left (A)">↺</button>
+              <button class="dpad-btn dpad-center" id="btn-dpad-stop" title="Stop">■</button>
+              <button class="dpad-btn" data-joy="0,0,0.55,0" title="Turn Right (D)">↻</button>
+              <button class="dpad-btn" data-joy="-0.3,0,0,0" title="Strafe Left (Q)">◀</button>
+              <button class="dpad-btn" data-joy="0,-0.3,0,0" title="Backward (S)">▼</button>
+              <button class="dpad-btn" data-joy="0.3,0,0,0" title="Strafe Right (E)">▶</button>
+            </div>
+            <div class="gimbal-col">
+              <div class="gimbal-label">Camera Tilt</div>
+              <button class="btn btn-secondary btn-sm" data-nudge="0,0,0,0.6">Tilt Up</button>
+              <button class="btn btn-secondary btn-sm" data-nudge="0,0,0,0.0">Level</button>
+              <button class="btn btn-secondary btn-sm" data-nudge="0,0,0,-0.6">Tilt Down</button>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <!-- AUTONOMOUS ROOM SCAN LAUNCHER -->
+      <section class="panel scan-control-panel">
+        <div class="panel-header">
+          <div class="panel-title-row">
+            <h2>Room Scan Mission</h2>
+            <span id="scan-status-badge" class="badge badge-muted">IDLE</span>
+          </div>
+        </div>
+
+        <!-- Live scan progress view (shown while running) -->
+        <div id="scan-live-box" class="scan-live-box hidden">
+          <div class="scan-live-top">
+            <div id="scan-live-phase" class="scan-live-phase">Scanning room...</div>
+            <div id="scan-live-pct" class="scan-live-pct">0%</div>
+          </div>
+          <div class="progress-track">
+            <div id="scan-progress-bar" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <div id="scan-live-detail" class="scan-live-detail">Initializing...</div>
+          <div class="scan-live-stats">
+            <span>Stations: <strong id="scan-live-stations">0/0</strong></span>
+            <span>Frames: <strong id="scan-live-frames">0</strong></span>
+            <span>Pose: <strong id="scan-live-pose">0.0m, 0.0m</strong></span>
+          </div>
+          <button id="btn-stop-scan" class="btn btn-danger btn-full">Stop &amp; Save Scan</button>
+        </div>
+
+        <!-- Scan config form -->
+        <form id="scan-form" class="scan-form">
+          <div class="mode-cards" id="scan-mode-cards">
+            <button type="button" class="mode-card active" data-mode="room_explorer">
+              <div class="mode-card-title">Full Room Explorer</div>
+              <div class="mode-card-desc">Autonomous multi-station drive + 360° sweeps</div>
+            </button>
+            <button type="button" class="mode-card" data-mode="panorama_360">
+              <div class="mode-card-title">360° Panorama</div>
+              <div class="mode-card-desc">Full-circle sweep in place + stitched strip</div>
+            </button>
+            <button type="button" class="mode-card" data-mode="manual">
+              <div class="mode-card-title">Manual Guided</div>
+              <div class="mode-card-desc">Drive yourself &amp; snap waypoints / 360°s</div>
+            </button>
+          </div>
+
+          <div class="form-row">
+            <label for="scan-name">Scan Label</label>
+            <input id="scan-name" type="text" placeholder="e.g. Living Room Sweep" />
+          </div>
+
+          <div class="form-grid-2" id="scan-explorer-fields">
+            <div class="form-row">
+              <label for="scan-stations">Stations</label>
+              <input id="scan-stations" type="number" min="1" max="8" value="3" />
+            </div>
+            <div class="form-row">
+              <label for="scan-step-dist">Transit Step (m)</label>
+              <input id="scan-step-dist" type="number" min="0.4" max="3.5" step="0.1" value="1.2" />
+            </div>
+          </div>
+
+          <div class="form-grid-2" id="scan-sweep-fields">
+            <div class="form-row">
+              <label for="scan-steps-360">Views per 360°</label>
+              <select id="scan-steps-360">
+                <option value="8">8 views (45°)</option>
+                <option value="12" selected>12 views (30°)</option>
+                <option value="16">16 views (22.5°)</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="scan-clearance">Obstacle Guard (cm)</label>
+              <input id="scan-clearance" type="number" min="20" max="150" step="5" value="45" />
+            </div>
+          </div>
+
+          <div class="checkbox-row">
+            <label><input type="checkbox" id="scan-auto-stand" checked /> Auto-stand</label>
+            <label><input type="checkbox" id="scan-multi-elev" /> Up/Down tilt</label>
+            <label><input type="checkbox" id="scan-sit-done" /> Sit when done</label>
+          </div>
+
+          <button type="submit" id="btn-start-scan" class="btn btn-primary btn-full">Start Room Scan</button>
+        </form>
+      </section>
+
+      <!-- SAVED SCANS LIBRARY -->
+      <section class="panel history-panel">
+        <div class="panel-header">
+          <div class="panel-title-row">
+            <h2>Saved Scans</h2>
+            <span id="scans-count" class="badge badge-muted">0</span>
+          </div>
+          <button id="btn-refresh-scans" class="btn btn-ghost btn-xs">Refresh</button>
+        </div>
+        <div id="scans-list" class="scans-list">
+          <div class="empty-mini">No room scans saved yet.</div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- RIGHT MAIN STAGE: SPATIAL SCAN EXPLORER -->
+    <section class="stage">
+      <div class="stage-header">
+        <div>
+          <div class="stage-title-row">
+            <h1 id="viewer-title">Spatial Scan Explorer</h1>
+            <span id="viewer-status-badge" class="badge badge-muted hidden">READY</span>
+          </div>
+          <div id="viewer-subtitle" class="stage-subtitle">Connect Beni and start a scan — or select a saved scan — to inspect the 2D floorplan, 360° panoramas, and captured frames.</div>
+        </div>
+        <div class="stage-actions" id="viewer-actions">
+          <a id="btn-download-ply" class="btn btn-primary btn-sm hidden" download>3D PLY</a>
+          <a id="btn-download-floorplan" class="btn btn-secondary btn-sm hidden" download>Floorplan PNG</a>
+          <a id="btn-export-zip" class="btn btn-secondary btn-sm hidden" download>Export ZIP</a>
+        </div>
+      </div>
+
+      <!-- KPI STRIP -->
+      <div class="kpi-strip" id="viewer-kpis">
+        <div class="kpi-card">
+          <div class="kpi-label">Stations</div>
+          <div class="kpi-value" id="kpi-stations">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Captured Frames</div>
+          <div class="kpi-value" id="kpi-frames">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">360° Panoramas</div>
+          <div class="kpi-value" id="kpi-panos">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Obstacle Hits</div>
+          <div class="kpi-value" id="kpi-hits">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">AI Detections</div>
+          <div class="kpi-value" id="kpi-dets">0</div>
+        </div>
+      </div>
+
+      <!-- VIEW TABS -->
+      <div class="stage-tabs" role="tablist">
+        <button class="stage-tab active" data-tab="overview">Overview</button>
+        <button class="stage-tab" data-tab="map3d">3D Room Map</button>
+        <button class="stage-tab" data-tab="map">2D Room Map</button>
+        <button class="stage-tab" data-tab="panorama">360° Panoramas</button>
+        <button class="stage-tab" data-tab="gallery">Captured Frames</button>
+        <button class="stage-tab" data-tab="timeline">Scan Log</button>
+      </div>
+
+      <!-- EMPTY STATE -->
+      <div id="stage-empty" class="stage-empty">
+        <div class="empty-hero">
+          <div class="empty-radar"></div>
+          <h3>Ready to map your room</h3>
+          <p>
+            Connect Beni over Home Wi-Fi, Bluetooth, or try the built-in 3D Simulator right away.
+            As Beni turns and explores, this studio plots live obstacle boundaries, camera cones,
+            detected objects, and stitches interactive 360° panoramas at every station.
+          </p>
+          <div class="empty-hero-actions">
+            <button id="btn-empty-connect" class="btn btn-primary">Connect Beni</button>
+            <button id="btn-empty-sim" class="btn btn-secondary">Launch 3D Simulator &amp; Test</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: OVERVIEW (MAP + PANORAMA + RECENT FRAMES) -->
+      <div id="tab-overview" class="tab-pane hidden">
+        <div class="overview-grid">
+          <div class="card map-card">
+            <div class="card-header">
+              <div>
+                <h3>2D Top-Down Room Map</h3>
+                <span class="card-sub">Click any camera cone or station to inspect its captured frame</span>
+              </div>
+              <div class="map-legend">
+                <span class="leg"><i class="dot-station"></i>Station</span>
+                <span class="leg"><i class="dot-fov"></i>Camera FOV</span>
+                <span class="leg"><i class="dot-obs"></i>Obstacle</span>
+                <span class="leg"><i class="dot-det"></i>Person/Pet</span>
+              </div>
+            </div>
+            <div class="map-canvas-wrap">
+              <canvas id="map-canvas-overview"></canvas>
+              <div id="map-hover-tip" class="map-hover-tip hidden"></div>
+            </div>
+          </div>
+
+          <div class="card pano-card">
+            <div class="card-header">
+              <div>
+                <h3>360° Stitched Panorama</h3>
+                <span class="card-sub" id="overview-pano-sub">Drag horizontally to pan across the room</span>
+              </div>
+              <div id="overview-pano-stations" class="pill-group"></div>
+            </div>
+            <div id="overview-pano-wrap" class="pano-viewport">
+              <div class="pano-placeholder">Panorama stitches automatically once a station completes its 360° sweep.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Captured Keyframes</h3>
+            <button class="btn btn-ghost btn-xs" id="btn-goto-gallery">Open Full Gallery →</button>
+          </div>
+          <div id="overview-frames-strip" class="frames-strip"></div>
+        </div>
+      </div>
+
+      <!-- TAB: INTERACTIVE 3D POINT CLOUD MAP -->
+      <div id="tab-map3d" class="tab-pane hidden">
+        <div class="card map-card-full">
+          <div class="card-header">
+            <div>
+              <h3>Interactive 3D Room Map (WebGL)</h3>
+              <span class="card-sub" id="map3d-sub">Drag to orbit · Scroll/pinch to zoom · Shift-drag to pan</span>
+            </div>
+            <div class="map-controls">
+              <button type="button" id="btn-3d-iso" class="btn btn-secondary btn-xs">Isometric</button>
+              <button type="button" id="btn-3d-top" class="btn btn-secondary btn-xs">Top-Down</button>
+              <button type="button" id="btn-3d-eye" class="btn btn-secondary btn-xs">Eye-Level</button>
+              <label class="toggle-inline"><input type="checkbox" id="toggle-3d-spin" checked /> Auto-orbit</label>
+              <label class="toggle-inline">Ceiling <input type="range" id="range-3d-ceil" min="0.8" max="3.2" step="0.05" value="2.8" style="width:76px" /></label>
+              <label class="toggle-inline">Pt <input type="range" id="range-3d-pt" min="1.5" max="7.0" step="0.5" value="3.5" style="width:62px" /></label>
+            </div>
+          </div>
+          <div class="map-canvas-wrap tall" style="position:relative; min-height:520px;">
+            <canvas id="map3d-canvas" style="width:100%; height:100%; display:block; cursor:grab;"></canvas>
+            <div id="map3d-empty" class="pano-placeholder hidden" style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center;">
+              No 3D point cloud generated for this scan yet.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: FULL 2D MAP -->
+      <div id="tab-map" class="tab-pane hidden">
+        <div class="card map-card-full">
+          <div class="card-header">
+            <div>
+              <h3>Interactive Spatial Floorplan</h3>
+              <span class="card-sub">Scroll to zoom · Drag to pan · Click any camera cone to open its photo</span>
+            </div>
+            <div class="map-controls">
+              <label class="toggle-inline"><input type="checkbox" id="layer-rays" checked /> Rays</label>
+              <label class="toggle-inline"><input type="checkbox" id="layer-fov" checked /> FOVs</label>
+              <label class="toggle-inline"><input type="checkbox" id="layer-dets" checked /> Detections</label>
+              <button id="btn-map-reset" class="btn btn-secondary btn-xs">Reset View</button>
+            </div>
+          </div>
+          <div class="map-canvas-wrap tall">
+            <canvas id="map-canvas-full"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: 360° PANORAMAS -->
+      <div id="tab-panorama" class="tab-pane hidden">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>360° Station Panoramas</h3>
+              <span class="card-sub">Drag left/right to look around · Select any station below</span>
+            </div>
+            <div class="pano-toolbar">
+              <div id="pano-tab-stations" class="pill-group"></div>
+              <a id="btn-download-pano" class="btn btn-secondary btn-xs hidden" download>Download JPG</a>
+            </div>
+          </div>
+          <div class="compass-ruler">
+            <span>0°</span><span>45°</span><span>90°</span><span>135°</span><span>180°</span><span>225°</span><span>270°</span><span>315°</span><span>360°</span>
+          </div>
+          <div id="pano-tab-viewport" class="pano-viewport tall">
+            <div class="pano-placeholder">No stitched panoramas in this scan yet.</div>
+          </div>
+          <div id="pano-tab-meta" class="pano-meta-bar"></div>
+        </div>
+      </div>
+
+      <!-- TAB: GALLERY -->
+      <div id="tab-gallery" class="tab-pane hidden">
+        <div class="card">
+          <div class="card-header">
+            <h3>All Captured Frames</h3>
+            <div class="gallery-filters">
+              <select id="filter-station"><option value="all">All Stations</option></select>
+              <select id="filter-elev">
+                <option value="all">All Elevations</option>
+                <option value="level">Level</option>
+                <option value="up">Tilted Up</option>
+                <option value="down">Tilted Down</option>
+                <option value="manual">Manual</option>
+              </select>
+            </div>
+          </div>
+          <div id="gallery-grid" class="gallery-grid"></div>
+        </div>
+      </div>
+
+      <!-- TAB: SCAN LOG -->
+      <div id="tab-timeline" class="tab-pane hidden">
+        <div class="card">
+          <div class="card-header">
+            <h3>Scan Telemetry &amp; Event Log</h3>
+          </div>
+          <ul id="scan-events-list" class="events-list"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- CONNECTION STUDIO MODAL -->
+  <div id="connect-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="conn-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="conn-modal-title">Connect to Beni</h2>
+          <p class="modal-sub">Discover Beni on Bluetooth or Wi-Fi, pair once, and connect over your local network.</p>
+        </div>
+        <button id="btn-close-connect" class="btn btn-ghost btn-icon" aria-label="Close">✕</button>
+      </div>
+
+      <!-- 6-STEP LIVE CONNECTION PIPELINE -->
+      <div class="stepper" id="conn-stepper">
+        <div class="step" data-step="discover"><span>1</span>Discover</div>
+        <div class="step" data-step="auth"><span>2</span>Pair / Auth</div>
+        <div class="step" data-step="http"><span>3</span>HTTP</div>
+        <div class="step" data-step="ucp"><span>4</span>UCP</div>
+        <div class="step" data-step="zenoh"><span>5</span>Zenoh</div>
+        <div class="step" data-step="live"><span>6</span>Live Video</div>
+      </div>
+      <div id="conn-stage-line" class="conn-stage-line">Stage: disconnected</div>
+
+      <!-- LIVE BUTTON-HOLD CALLOUT INSIDE MODAL -->
+      <div id="modal-button-callout" class="button-callout hidden">
+        <div class="button-callout-ring"><span>HOLD<br/>3–5s</span></div>
+        <div class="button-callout-text">
+          <strong>Hold Beni's physical button for 3–5 seconds</strong>
+          <p>Wait until Beni chimes to authorize this controller's encrypted MD-TS key. You only need to do this once — the key is saved automatically.</p>
+        </div>
+        <button id="btn-modal-sim-press" class="btn btn-warn btn-sm hidden">Simulate Button Hold</button>
+      </div>
+
+      <!-- SOFTAP CREDENTIALS REVEAL BOX -->
+      <div id="modal-creds-box" class="creds-box hidden"></div>
+
+      <!-- DISCOVERY RADAR & HOST DIAGNOSTICS -->
+      <div class="radar-section">
+        <div class="radar-header">
+          <div>
+            <strong>Nearby Robot Discovery</strong>
+            <div id="diag-chips" class="diag-chips"></div>
+          </div>
+          <div class="radar-actions">
+            <label class="toggle-inline"><input type="checkbox" id="chk-deep-lan" /> Deep LAN scan</label>
+            <button id="btn-discover" class="btn btn-secondary btn-sm">Scan Bluetooth &amp; Wi-Fi</button>
+          </div>
+        </div>
+        <div id="discovered-robots" class="discovered-robots">
+          <div class="discovered-empty">Click <strong>Scan Bluetooth &amp; Wi-Fi</strong> to detect Beni nearby or on your home network.</div>
+        </div>
+      </div>
+
+      <!-- CONNECTION FLOW TABS -->
+      <div class="flow-tabs" id="flow-tabs">
+        <button type="button" class="flow-tab active" data-flow="lan_sta">Home Wi-Fi</button>
+        <button type="button" class="flow-tab" data-flow="ble_home_wifi">Bluetooth → Wi-Fi</button>
+        <button type="button" class="flow-tab" data-flow="softap">Beni Hotspot</button>
+        <button type="button" class="flow-tab" data-flow="usb_ncm">USB-C Cable</button>
+        <button type="button" class="flow-tab" data-flow="simulator">3D Simulator</button>
+      </div>
+
+      <!-- FLOW PANES -->
+      <div class="flow-body">
+        <!-- 1. Home Wi-Fi -->
+        <div class="flow-pane" data-pane="lan_sta">
+          <div class="flow-note">
+            <strong>Best when Beni is already on your home Wi-Fi</strong> (for example, connected via the Mondo phone app — no physical button press needed!). Leave the IP blank to auto-discover Beni on your LAN.
+          </div>
+          <div class="form-grid-2">
+            <div class="form-row">
+              <label for="in-lan-host">Beni IP Address (optional)</label>
+              <input id="in-lan-host" type="text" placeholder="Auto-discover (e.g. 192.168.x.y)" />
+            </div>
+            <div class="form-row">
+              <label for="in-lan-iface">Network Interface (optional)</label>
+              <input id="in-lan-iface" type="text" placeholder="Auto (e.g. eno2)" />
+            </div>
+          </div>
+          <div class="flow-actions">
+            <button id="btn-connect-lan" class="btn btn-primary">Connect over Home Wi-Fi</button>
+            <button id="btn-connect-auto" class="btn btn-secondary">Try All Methods Auto</button>
+          </div>
+        </div>
+
+        <!-- 2. Bluetooth -> Home Wi-Fi -->
+        <div class="flow-pane hidden" data-pane="ble_home_wifi">
+          <div class="flow-note" id="ble-wifi-note">
+            <strong>Wake Beni over Bluetooth &amp; put it on your Home Wi-Fi.</strong> After power-on, Beni only listens on Bluetooth until provisioned. First-time pairing from a new computer asks for a 3–5s button hold on Beni.
+          </div>
+          <div id="os-wifi-warning" class="warn-note hidden"></div>
+          <div class="form-grid-2">
+            <div class="form-row">
+              <label for="in-ble-ssid">Home Wi-Fi Name (SSID)</label>
+              <input id="in-ble-ssid" type="text" placeholder="Your home Wi-Fi network" />
+            </div>
+            <div class="form-row">
+              <label for="in-ble-pass">Home Wi-Fi Password</label>
+              <input id="in-ble-pass" type="password" placeholder="Wi-Fi password" />
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-row">
+              <label for="in-ble-addr">Bluetooth Address (optional)</label>
+              <input id="in-ble-addr" type="text" placeholder="Auto-detect Beni-XXXXXX" />
+            </div>
+            <div class="form-row">
+              <label for="in-ble-country">Wi-Fi Country Code</label>
+              <input id="in-ble-country" type="text" value="AU" maxlength="2" />
+            </div>
+          </div>
+          <div class="flow-actions">
+            <button id="btn-connect-ble-wifi" class="btn btn-primary">Wake over Bluetooth &amp; Connect</button>
+            <button id="btn-ble-fetch-only" class="btn btn-secondary">Only Fetch Hotspot Password</button>
+          </div>
+        </div>
+
+        <!-- 3. Beni Hotspot -->
+        <div class="flow-pane hidden" data-pane="softap">
+          <div class="flow-note">
+            <strong>Direct connection to Beni's own Wi-Fi hotspot</strong> (<code>Beni-XXXXXX</code>, IP <code>192.168.7.1</code>). If you don't know the hotspot password, fetch it over Bluetooth first.
+          </div>
+          <div class="form-grid-2">
+            <div class="form-row">
+              <label for="in-softap-host">Hotspot Robot IP</label>
+              <input id="in-softap-host" type="text" value="192.168.7.1" />
+            </div>
+            <div class="form-row">
+              <label for="in-softap-iface">Wi-Fi Interface (optional)</label>
+              <input id="in-softap-iface" type="text" placeholder="Auto (e.g. wlo1)" />
+            </div>
+          </div>
+          <div class="flow-actions">
+            <button id="btn-connect-softap" class="btn btn-primary">Connect to Beni Hotspot</button>
+            <button id="btn-softap-ble-fetch" class="btn btn-secondary">Fetch Hotspot Password via BLE</button>
+          </div>
+        </div>
+
+        <!-- 4. USB-C Cable -->
+        <div class="flow-pane hidden" data-pane="usb_ncm">
+          <div class="flow-note">
+            <strong>Tethered USB-C connection</strong> (<code>192.168.123.1</code>). Plug Beni into this host with a USB-C data cable so it appears as a USB network adapter.
+          </div>
+          <div class="flow-actions">
+            <button id="btn-connect-usb" class="btn btn-primary">Connect over USB-C (192.168.123.1)</button>
+          </div>
+        </div>
+
+        <!-- 5. 3D Simulator -->
+        <div class="flow-pane hidden" data-pane="simulator">
+          <div class="flow-note">
+            <strong>Built-in 3D Protocol Simulator</strong> (<code>MockNebiRobot</code>). Runs the full UCP + Zenoh + H.265 video pipeline locally with a 3D arena, floor grid, dock, and moving person/pet targets so you can test room scanning immediately without hardware.
+          </div>
+          <div class="flow-actions">
+            <button id="btn-connect-sim" class="btn btn-primary">Connect to 3D Simulator</button>
+            <button id="btn-sim-test-pairing" class="btn btn-secondary">Test BLE Button Pairing Flow</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CONNECTION TIMELINE & FOOTER -->
+      <details class="modal-history-details">
+        <summary>Connection Event Log</summary>
+        <ul id="conn-stage-history" class="events-list compact"></ul>
+      </details>
+
+      <div class="modal-footer">
+        <button id="btn-disconnect" class="btn btn-ghost btn-sm">Disconnect</button>
+        <button id="btn-modal-done" class="btn btn-secondary btn-sm">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FRAME LIGHTBOX MODAL -->
+  <div id="lightbox-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="lightbox-dialog">
+      <div class="lightbox-header">
+        <div>
+          <strong id="lb-title">Frame</strong>
+          <span id="lb-sub" class="muted-inline"></span>
+        </div>
+        <div class="lightbox-actions">
+          <a id="lb-download" class="btn btn-secondary btn-xs" download>Download JPG</a>
+          <button id="lb-prev" class="btn btn-secondary btn-xs">← Prev</button>
+          <button id="lb-next" class="btn btn-secondary btn-xs">Next →</button>
+          <button id="lb-close" class="btn btn-ghost btn-icon">✕</button>
+        </div>
+      </div>
+      <div class="lightbox-img-wrap">
+        <img id="lb-img" alt="Captured room scan frame" />
+        <canvas id="lb-overlay"></canvas>
+      </div>
+      <div id="lb-meta" class="lightbox-meta"></div>
+    </div>
+  </div>
+
+  <div id="toast-root" class="toast-root"></div>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

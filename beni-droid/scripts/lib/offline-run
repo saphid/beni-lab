@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Run a command with OS-enforced loopback-only networking, a throwaway HOME and a scrubbed env.
+#   macOS: sandbox-exec with scripts/lib/offline.sb: loopback-only network (incl. bind/listen), no DNS,
+#          and file writes only inside the repo checkout and the throwaway HOME/TMPDIR
+#   Linux: unshare -rn (new user+net namespace, only `lo` up; network isolation only)
+# Fails closed: if no sandbox is available, or the self-test can reach a non-loopback address,
+# the command is not run (exit 3).
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+root="$(cd "$here/../.." && pwd)"
+py="$root/.venv/bin/python"
+[ -x "$py" ] || { echo "offline-run: no .venv — run scripts/bootstrap" >&2; exit 2; }
+
+sandbox_home="$(mktemp -d "${TMPDIR:-/tmp}/beni-offline.XXXXXX")"
+trap 'rm -rf "$sandbox_home"' EXIT
+mkdir -p "$sandbox_home/tmp"
+sandbox_home="$(cd "$sandbox_home" && pwd -P)"  # sandbox rules match real paths (/var -> /private/var)
+repo="$(git -C "$root" rev-parse --show-toplevel 2>/dev/null || echo "$root")"
+repo="$(cd "$repo" && pwd -P)"
+
+case "$(uname -s)" in
+  Darwin)
+    command -v sandbox-exec >/dev/null 2>&1 || { echo "offline-run: sandbox-exec not found; refusing to run unsandboxed" >&2; exit 3; }
+    kind="macos-sandbox-exec"
+    wrap=(sandbox-exec -D "REPO=$repo" -D "SBHOME=$sandbox_home" -f "$here/offline.sb")
+    ;;
+  Linux)
+    command -v unshare >/dev/null 2>&1 || { echo "offline-run: unshare not found; refusing to run unsandboxed" >&2; exit 3; }
+    unshare -rn true 2>/dev/null || { echo "offline-run: unprivileged user/net namespaces unavailable; refusing" >&2; exit 3; }
+    kind="linux-unshare-net"
+    # Bring loopback up inside the new namespace (ip or ifconfig), then exec the command.
+    wrap=(unshare -rn sh -c '(ip link set lo up || ifconfig lo up) >/dev/null 2>&1 || { echo "offline-run: cannot bring up lo" >&2; exit 3; }; exec "$@"' offline-run)
+    ;;
+  *)
+    echo "offline-run: no OS network sandbox for $(uname -s); refusing to run unsandboxed" >&2
+    exit 3
+    ;;
+esac
+
+clean_env=(env -i
+  "PATH=$root/.venv/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+  "HOME=$sandbox_home" "TMPDIR=$sandbox_home/tmp" "LANG=C.UTF-8" "LC_ALL=C.UTF-8"
+  "PYTHONDONTWRITEBYTECODE=1" "PYTHONPATH=$here/pysite" "BENI_NET_SANDBOX=$kind")
+
+# Self-test inside the sandbox; every probe must be refused or the command is not run.
+selftest='
+import errno, os, socket, sys
+bad = []
+NO_ROUTE = (errno.EPERM, errno.EACCES, errno.ENETUNREACH, errno.EHOSTUNREACH, errno.EADDRNOTAVAIL)
+def probe(name, family, kind, addr):
+    s = socket.socket(family, kind)
+    s.settimeout(2.0)
+    try:
+        s.connect(addr) if kind == socket.SOCK_STREAM else s.sendto(b"x", addr)
+        bad.append(name + " reached " + str(addr[0]))
+    except OSError as e:
+        if not isinstance(e, PermissionError) and e.errno not in NO_ROUTE:
+            bad.append(f"{name}: unexpected {e!r}")
+    finally:
+        s.close()
+probe("tcp4", socket.AF_INET, socket.SOCK_STREAM, ("192.0.2.1", 80))
+probe("udp4", socket.AF_INET, socket.SOCK_DGRAM, ("192.0.2.1", 9))
+if socket.has_ipv6:
+    probe("tcp6", socket.AF_INET6, socket.SOCK_STREAM, ("2001:db8::1", 80))
+    probe("udp6", socket.AF_INET6, socket.SOCK_DGRAM, ("2001:db8::1", 9))
+try:
+    socket.getaddrinfo("example.com", 80)
+    bad.append("DNS resolved example.com")
+except OSError:
+    pass
+srv = socket.socket()
+try:
+    srv.bind(("0.0.0.0", 0))  # refused by pysite/sitecustomize.py (loaded because this probe is not -I)
+    bad.append("bound a non-loopback listener")
+except OSError:
+    pass
+finally:
+    srv.close()
+if sys.platform == "darwin":
+    probe_path = "/tmp/beni-offline-write-probe-%d" % os.getpid()
+    try:
+        with open(probe_path, "w") as f:
+            f.write("x")
+        os.unlink(probe_path)
+        bad.append("wrote outside repo/HOME")
+    except OSError:
+        pass
+sys.exit("offline-run self-test failed: " + "; ".join(bad) if bad else 0)
+'
+(cd "$sandbox_home" && "${wrap[@]}" "${clean_env[@]}" "$py" -c "$selftest") || { echo "offline-run: sandbox self-test failed; refusing" >&2; exit 3; }
+
+cd "$root"
+"${wrap[@]}" "${clean_env[@]}" "$@"

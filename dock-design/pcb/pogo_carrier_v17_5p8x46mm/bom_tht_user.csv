@@ -1,0 +1,5 @@
+Comment,Designator,Footprint,MPN,LCSC Part #,Qty,Notes
+Mill-Max 7939 Pogo (+),P1,PTH_0.82MM,7939-1-15-20-89-14-11-0,DIGIKEY,1,User-soldered THT
+Mill-Max 7939 Pogo (-),P2,PTH_0.82MM,7939-1-15-20-89-14-11-0,DIGIKEY,1,User-soldered THT
+18 AWG Red Pad (+),W1,PAD_2.8x3.6,18AWG_WIRE_PAD,USER_WIRE,1,User-soldered THT
+18 AWG Black Pad (-),W2,PAD_2.8x3.6,18AWG_WIRE_PAD,USER_WIRE,1,User-soldered THT

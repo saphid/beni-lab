@@ -1,0 +1,53 @@
+{
+  "drc": {
+    "board_size_mm": [
+      5.8,
+      46.0
+    ],
+    "coordinate_system": "Quadrant I (X=[0..5.8], Y=[0..46.0])",
+    "pogo_pitch_mm": 40.0,
+    "pogo_pth_drill_mm": 0.82,
+    "pogo_pth_finished_range_mm": [
+      0.74,
+      0.95
+    ],
+    "overall_min_copper_clearance_mm": 25.4,
+    "drc_pass": true,
+    "silkscreen_cathode_clips": 0,
+    "pth_round_holes": 4,
+    "pth_g85_slots": 0,
+    "npth_holes": 0,
+    "independent_file_verification": {
+      "independent_gerber_raster_res_px_per_mm": 25,
+      "independent_gerber_opens": 0,
+      "independent_gerber_shorts": 0,
+      "independent_silk_mask_overlap_px": 0,
+      "kelvin_pad_removal_4wire_isolated": false,
+      "excellon_g85_slots_verified": 0,
+      "bom_cpl_1to1_smt_count": 0
+    }
+  },
+  "bom_summary": {
+    "smt_total_parts": 0,
+    "smt_unique_skus": 0,
+    "extended_skus_count": 0,
+    "extended_skus": [],
+    "preferred_skus_count": 0,
+    "preferred_skus": [],
+    "basic_skus_count": 0,
+    "tht_user_connectors": 4
+  },
+  "electrical_verification": {
+    "pogo_pitch_mm": 40.0
+  },
+  "nets": {
+    "GND": [
+      "P2.1",
+      "W2.1"
+    ],
+    "VPOGO_PLUS": [
+      "P1.1",
+      "W1.1"
+    ]
+  }
+}

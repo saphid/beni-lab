@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.DS_Store
+data/
+.env
+.dev-data/
+.smoke-data/
+# The real household roster (names, ages, heights): never commit it. The bundled example is src/beni_droid/household.example.json.
+household.json

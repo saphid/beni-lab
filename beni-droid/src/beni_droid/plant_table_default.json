@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "provisional": true,
+  "note": "PROVISIONAL plant inverse for MotionCore. Rug numbers are the 29 Nov 2026 hand measurements (AGENTS.md); 'hard' is a guess from the MPPI kinematic model (ly 1.0 ~ 0.62 m/s, turn 1.0 ~ 105 deg/s) with a small dead zone; 'sim' matches the nebi simulator (2 m/s and 90 deg/s per unit stick, standard gear). Replace each surface with a measured table from `POST /api/plant/sysid` (plant_id.analyze_run output) written to <data_dir>/plant_table.json.",
+  "default_surface": "hard",
+  "aliases": {"carpet": "rug", "mat": "rug", "hardwood": "hard", "wood": "hard", "tile": "hard", "tiles": "hard", "floor": "hard", "simulator": "sim"},
+  "surfaces": {
+    "rug": {
+      "surface": "rug",
+      "provisional": true,
+      "source": {"note": "rug plant 29 Nov 2026: in-place turn 0.6/0.8/1.0 -> 3/9/22-47 deg/s; turn 1.0 at ly 0.5 -> 51-74 deg/s; forward 0.5-0.6 -> ~0.03 m/s, 0.8-1.0 -> 0.15-0.25 m/s"},
+      "turn_channel": "lx",
+      "stick_to_speed": [
+        {"ly": 0.3, "speed_mps": 0.0},
+        {"ly": 0.5, "speed_mps": 0.03},
+        {"ly": 0.6, "speed_mps": 0.04},
+        {"ly": 0.8, "speed_mps": 0.15},
+        {"ly": 1.0, "speed_mps": 0.25}
+      ],
+      "stick_to_turn": {
+        "lx": [
+          {"lx": 0.4, "turn_dps": 0.0},
+          {"lx": 0.6, "turn_dps": 3.0},
+          {"lx": 0.8, "turn_dps": 9.0},
+          {"lx": 1.0, "turn_dps": 30.0}
+        ]
+      },
+      "rolling": [
+        {"channel": "lx", "ly": 0.5, "lx": 1.0, "speed_mps": 0.03, "turn_dps": 60.0}
+      ],
+      "deadband": {"ly": {"lo": 0.3, "hi": 0.5}, "pivot_lx": {"lo": 0.4, "hi": 0.6}},
+      "latency_s": {"ly_step": {"median": 0.35, "n": 0}, "pivot_lx": {"median": 0.3, "n": 0}, "rolling_lx": {"median": 0.25, "n": 0}}
+    },
+    "hard": {
+      "surface": "hard",
+      "provisional": true,
+      "source": {"note": "unmeasured: MPPI model gains with a small dead zone"},
+      "turn_channel": "lx",
+      "stick_to_speed": [
+        {"ly": 0.1, "speed_mps": 0.0},
+        {"ly": 0.2, "speed_mps": 0.05},
+        {"ly": 0.5, "speed_mps": 0.28},
+        {"ly": 1.0, "speed_mps": 0.62}
+      ],
+      "stick_to_turn": {
+        "lx": [
+          {"lx": 0.2, "turn_dps": 0.0},
+          {"lx": 0.3, "turn_dps": 10.0},
+          {"lx": 0.5, "turn_dps": 40.0},
+          {"lx": 1.0, "turn_dps": 105.0}
+        ]
+      },
+      "rolling": [
+        {"channel": "lx", "ly": 0.5, "lx": 0.5, "speed_mps": 0.28, "turn_dps": 52.0}
+      ],
+      "deadband": {"ly": {"lo": 0.1, "hi": 0.2}, "pivot_lx": {"lo": 0.2, "hi": 0.3}},
+      "latency_s": {"ly_step": {"median": 0.25, "n": 0}, "pivot_lx": {"median": 0.2, "n": 0}, "rolling_lx": {"median": 0.2, "n": 0}}
+    },
+    "sim": {
+      "surface": "sim",
+      "provisional": true,
+      "source": {"note": "nebi simulator kinematics (physics.py): vx = ly * 2.0 m/s, yaw = rx * 90 deg/s, first-order lag ~0.12 s"},
+      "turn_channel": "rx",
+      "stick_to_speed": [
+        {"ly": 0.0, "speed_mps": 0.0},
+        {"ly": 1.0, "speed_mps": 2.0}
+      ],
+      "stick_to_turn": {
+        "rx": [
+          {"rx": 0.0, "turn_dps": 0.0},
+          {"rx": 1.0, "turn_dps": 90.0}
+        ]
+      },
+      "rolling": [
+        {"channel": "rx", "ly": 0.5, "rx": 1.0, "speed_mps": 1.0, "turn_dps": 90.0}
+      ],
+      "deadband": {},
+      "latency_s": {"ly_step": {"median": 0.12, "n": 0}, "pivot_rx": {"median": 0.1, "n": 0}, "rolling_rx": {"median": 0.1, "n": 0}}
+    }
+  }
+}

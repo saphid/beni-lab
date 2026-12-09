@@ -1,0 +1,307 @@
+{
+  "drc": {
+    "board_size_mm": [
+      88.0,
+      60.0
+    ],
+    "components_total": 62,
+    "smt_components": 52,
+    "user_modules_and_tht": 10,
+    "routed_nets_count": 28,
+    "copper_segments": 1193,
+    "vias": 124,
+    "min_pad_to_pad_clearance_mm": 0.2,
+    "min_pad_to_trace_clearance_mm": 0.16,
+    "min_trace_to_trace_clearance_mm": 0.166,
+    "min_via_to_pad_clearance_mm": 0.167,
+    "min_via_to_trace_clearance_mm": 0.182,
+    "min_via_to_via_clearance_mm": 0.191,
+    "overall_min_copper_clearance_mm": 0.16,
+    "min_drill_to_drill_edge_mm": 0.407,
+    "duplicate_drills": 0,
+    "gnd_return_bus_2mm_1oz_mohm": 16.4,
+    "gnd_return_drop_at_2p0a_mv": 32.8,
+    "continuous_wide_load_trunks_verified": {
+      "VBUS_FUSE_IN:J1.X4_1->F1.2(>=0.75mm)": true,
+      "VBUS_RAW:F1.1->U4.7(>=0.75mm)": true,
+      "VBUS_RAW:F1.1->U4.X1_3(>=0.75mm)": true,
+      "VBUS_SW:U4.8->U1.5(>=0.75mm)": true,
+      "EFUSE_OUT:U1.6->Q3.1(>=0.75mm)": true,
+      "VPOGO_PLUS:Q3.5->J2.2(>=0.75mm)": true,
+      "GND:J2.1->J1.X4_2(>=1.5mm)": true
+    },
+    "power_bus_stats": {
+      "VBUS_FUSE_IN": {
+        "segments": 8,
+        "min_w_mm": 1.0,
+        "max_w_mm": 1.0,
+        "total_len_mm": 11.75
+      },
+      "VBUS_RAW": {
+        "segments": 54,
+        "min_w_mm": 0.25,
+        "max_w_mm": 1.0,
+        "total_len_mm": 112.09
+      },
+      "VBUS_SW": {
+        "segments": 33,
+        "min_w_mm": 0.25,
+        "max_w_mm": 1.0,
+        "total_len_mm": 55.8
+      },
+      "EFUSE_OUT": {
+        "segments": 32,
+        "min_w_mm": 0.25,
+        "max_w_mm": 1.0,
+        "total_len_mm": 29.74
+      },
+      "VPOGO_PLUS": {
+        "segments": 40,
+        "min_w_mm": 0.25,
+        "max_w_mm": 1.0,
+        "total_len_mm": 32.78
+      }
+    },
+    "drc_min_threshold_mm": 0.13,
+    "pad_collisions": 0,
+    "trace_clearance_violations": 0,
+    "via_clearance_violations": 0,
+    "unrouted_nets": 0,
+    "drc_pass": true,
+    "pth_holes": 172,
+    "npth_holes": 8
+  },
+  "component_count_by_assembly": {
+    "SMT_JLCPCB": 52,
+    "MODULE_USER": 4,
+    "THT_USER": 2
+  },
+  "resistor_count": 25,
+  "capacitor_count": 11,
+  "nets": {
+    "+3V3_SYS": [
+      "C_U5.1",
+      "C_U6.1",
+      "C_U7.1",
+      "C_U8.1",
+      "D_CL1.2",
+      "D_CL2.2",
+      "J3.1",
+      "R_FLT.1",
+      "R_P2A.1",
+      "R_P2B.1",
+      "R_REF1.1",
+      "U2.4",
+      "U3.R3",
+      "U4.1",
+      "U5.5",
+      "U6.7",
+      "U6.8",
+      "U7.5",
+      "U8.5"
+    ],
+    "ARM_CLK": [
+      "R_ARM_CLK.1",
+      "U3.R7",
+      "U6.1"
+    ],
+    "ARM_D": [
+      "R_ARM_D.1",
+      "U3.L8",
+      "U6.2"
+    ],
+    "BELLY_OK_3V3": [
+      "J3.2",
+      "R_CLR.1",
+      "R_PD_BELLY.1"
+    ],
+    "DIV_A": [
+      "D_CL1.3",
+      "R_P1A.2",
+      "R_P2A.2",
+      "R_P3A.1",
+      "U7.3"
+    ],
+    "EFUSE_FLT_N": [
+      "R_FLT.2",
+      "U1.4",
+      "U3.L7"
+    ],
+    "EFUSE_OUT": [
+      "C3.1",
+      "D_OUT.1",
+      "D_Z2.1",
+      "Q3.1",
+      "Q3.2",
+      "Q3.3",
+      "R_OB.1",
+      "U1.6"
+    ],
+    "GND": [
+      "C1.2",
+      "C3.2",
+      "C4.2",
+      "C_DIVB.2",
+      "C_DVDT.2",
+      "C_POR.2",
+      "C_U1_IN.2",
+      "C_U5.2",
+      "C_U6.2",
+      "C_U7.2",
+      "C_U8.2",
+      "D1.2",
+      "D2.2",
+      "D_CL1.1",
+      "D_CL2.1",
+      "D_OUT.2",
+      "D_Z1.2",
+      "J1.JP4_1",
+      "J1.X4_2",
+      "J2.1",
+      "J3.5",
+      "Q2.2",
+      "Q_INV.2",
+      "R_ARM_CLK.2",
+      "R_ARM_D.2",
+      "R_BLEED.2",
+      "R_G3.2",
+      "R_ILIM.2",
+      "R_OB.2",
+      "R_OV2.2",
+      "R_P3A.2",
+      "R_P3B.2",
+      "R_PD_BELLY.2",
+      "R_PD_WL.2",
+      "R_PD_WR.2",
+      "R_QINV.2",
+      "R_REF2.2",
+      "R_UV2.2",
+      "U1.8",
+      "U2.3",
+      "U3.R2",
+      "U4.2",
+      "U5.2",
+      "U5.3",
+      "U6.4",
+      "U7.2",
+      "U8.3"
+    ],
+    "I2C_SCL": [
+      "U3.L1",
+      "U4.3"
+    ],
+    "I2C_SDA": [
+      "U3.R4",
+      "U4.4"
+    ],
+    "NET_CLR_BUF": [
+      "U3.R5",
+      "U6.6",
+      "U8.4"
+    ],
+    "NET_CLR_N": [
+      "C_POR.1",
+      "R_CLR.2",
+      "U5.1",
+      "U7.1",
+      "U8.2"
+    ],
+    "NET_DVDT": [
+      "C_DVDT.1",
+      "U1.7"
+    ],
+    "NET_EN_NODE": [
+      "Q2.3",
+      "R_UV1.2",
+      "R_UV2.1",
+      "U1.1"
+    ],
+    "NET_ILM": [
+      "R_ILIM.1",
+      "U1.9"
+    ],
+    "NET_OVLO": [
+      "R_OV1.2",
+      "R_OV2.1",
+      "U1.2"
+    ],
+    "NET_Q2_GATE": [
+      "D_Z1.1",
+      "Q2.1",
+      "Q_INV.3",
+      "R_PU.2"
+    ],
+    "Q3_GATE": [
+      "D_Z2.2",
+      "Q3.4",
+      "R_G3.1"
+    ],
+    "SW_WL": [
+      "J3.3",
+      "R_PD_WL.1",
+      "U3.L2"
+    ],
+    "SW_WR": [
+      "J3.4",
+      "R_PD_WR.1",
+      "U3.L3"
+    ],
+    "U6_Q": [
+      "Q_INV.1",
+      "R_QINV.1",
+      "U6.5"
+    ],
+    "VBUS_FUSE_IN": [
+      "F1.2",
+      "J1.JP3_1",
+      "J1.X4_1"
+    ],
+    "VBUS_RAW": [
+      "C1.1",
+      "D1.1",
+      "F1.1",
+      "R_OV1.1",
+      "R_PU.1",
+      "R_UV1.1",
+      "U2.2",
+      "U4.6",
+      "U4.7",
+      "U4.X1_3"
+    ],
+    "VBUS_SW": [
+      "C_U1_IN.1",
+      "U1.5",
+      "U4.8",
+      "U4.X1_4"
+    ],
+    "VPAD_ADC": [
+      "C_DIVB.1",
+      "D_CL2.3",
+      "R_P1B.2",
+      "R_P2B.2",
+      "R_P3B.1",
+      "U3.R8"
+    ],
+    "VPOGO_PLUS": [
+      "C4.1",
+      "D2.1",
+      "J2.2",
+      "Q3.5",
+      "Q3.6",
+      "Q3.7",
+      "Q3.8",
+      "R_BLEED.1",
+      "R_P1A.1",
+      "R_P1B.1"
+    ],
+    "VREF_1V47": [
+      "R_REF1.2",
+      "R_REF2.1",
+      "U7.4"
+    ],
+    "WDI": [
+      "U3.L6",
+      "U5.4"
+    ]
+  }
+}

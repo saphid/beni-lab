@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BeniDock Modular 3D Hardware Explorer — Dumb Safe Base + Snap-On Smart Add-On</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+    color: var(--foreground, #e5e7eb);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  /* Standalone browser fallback background only when not embedded in T3 theme */
+  @media screen {
+    body:not(.embedded-theme) {
+      background: var(--background, #090d16);
+      padding: 12px;
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+  }
+  .wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+  }
+  .card {
+    background: var(--card, #111827);
+    border: 1px solid var(--border, rgba(148,163,184,0.2));
+    border-radius: var(--radius, 10px);
+    padding: 14px;
+  }
+  .top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .title-block h1 {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--foreground, #f8fafc);
+  }
+  .title-block p {
+    font-size: 11.5px;
+    color: var(--muted-foreground, #94a3b8);
+    margin-top: 2px;
+  }
+  .cam-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .pill {
+    background: var(--secondary, rgba(255,255,255,0.06));
+    color: var(--foreground, #e2e8f0);
+    border: 1px solid var(--border, rgba(148,163,184,0.22));
+    border-radius: 999px;
+    padding: 4px 9px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.14s ease;
+  }
+  .pill:hover { border-color: var(--primary, #60a5fa); }
+  .pill.active {
+    background: var(--primary, #3b82f6);
+    color: #fff;
+    border-color: var(--primary, #3b82f6);
+  }
+
+  /* 3D Viewport */
+  .viewport-shell {
+    position: relative;
+    width: 100%;
+    height: 430px;
+    border-radius: calc(var(--radius, 10px) - 2px);
+    overflow: hidden;
+    border: 1px solid rgba(148,163,184,0.22);
+    background: radial-gradient(ellipse at 50% 42%, #152238 0%, #090e1a 100%);
+    user-select: none;
+    touch-action: none;
+  }
+  #scene {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+  #scene:active { cursor: grabbing; }
+
+  /* Floating HUD Overlays */
+  .hud-tl {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    pointer-events: none;
+  }
+  .status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 10px;
+    border-radius: 7px;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 11px;
+    font-weight: 700;
+    backdrop-filter: blur(8px);
+    background: rgba(15, 23, 42, 0.84);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    color: #e2e8f0;
+  }
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 8px #22c55e;
+  }
+  .hud-hint {
+    position: absolute;
+    bottom: 10px;
+    left: 10px;
+    font-size: 10.5px;
+    color: rgba(203,213,225,0.72);
+    background: rgba(9, 14, 26, 0.75);
+    padding: 4px 8px;
+    border-radius: 6px;
+    pointer-events: none;
+  }
+  /* Docked Component Inspector Bar (zero viewport overlap!) */
+  .inspector-bar {
+    margin-top: 10px;
+    background: var(--code-background, rgba(15, 23, 42, 0.75));
+    border: 1px solid rgba(96, 165, 250, 0.32);
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  @media (max-width: 580px) {
+    .viewport-shell { height: 350px; }
+  }
+  .insp-left { flex: 1; min-width: 240px; }
+  .insp-ref {
+    font-family: var(--font-mono, monospace);
+    font-size: 11px;
+    font-weight: 700;
+    color: #60a5fa;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 3px;
+  }
+  .insp-tier {
+    font-size: 9.5px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-weight: 700;
+  }
+  .tier-basic { background: rgba(34,197,94,0.2); color: #4ade80; border: 1px solid rgba(74,222,128,0.4); }
+  .tier-pref  { background: rgba(56,189,248,0.2); color: #38bdf8; border: 1px solid rgba(56,189,248,0.4); }
+  .tier-ext   { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid rgba(251,191,36,0.4); }
+  .tier-user  { background: rgba(167,139,250,0.2); color: #c4b5fd; border: 1px solid rgba(196,181,253,0.4); }
+  .insp-name { font-weight: 700; font-size: 13px; color: var(--foreground, #fff); }
+  .insp-meta {
+    font-family: var(--font-mono, monospace);
+    font-size: 10.5px;
+    color: var(--muted-foreground, #94a3b8);
+    margin: 2px 0 4px;
+  }
+  .insp-desc { font-size: 11.5px; color: var(--foreground, #cbd5e1); opacity: 0.9; line-height: 1.4; }
+
+  /* Controls Grid */
+  .ctrl-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+  }
+  @media (max-width: 640px) {
+    .ctrl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .ctrl {
+    background: var(--secondary, rgba(255,255,255,0.04));
+    border: 1px solid var(--border, rgba(148,163,184,0.16));
+    border-radius: 8px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .ctrl label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground, #94a3b8);
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+  }
+  .btn {
+    border: 1px solid var(--border, rgba(148,163,184,0.22));
+    border-radius: 6px;
+    padding: 5px 7px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    background: var(--code-background, rgba(0,0,0,0.28));
+    color: var(--foreground, #f1f5f9);
+    font-family: inherit;
+    transition: all 0.14s ease;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--primary, #60a5fa); }
+  .btn.on     { background: #16a34a; border-color: #16a34a; color: #fff; }
+  .btn.blue   { background: #2563eb; border-color: #2563eb; color: #fff; }
+  .btn.warn   { background: #d97706; border-color: #d97706; color: #fff; }
+  .btn.danger { background: #dc2626; border-color: #dc2626; color: #fff; }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  input[type="range"] {
+    width: 100%;
+    accent-color: #3b82f6;
+    cursor: pointer;
+    margin-top: 3px;
+  }
+
+  /* Component Directory Chips */
+  .comp-dir-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .comp-dir-title { font-size: 13px; font-weight: 700; }
+  .comp-dir-sub { font-size: 11px; color: var(--muted-foreground, #94a3b8); }
+  .comp-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .comp-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border, rgba(148,163,184,0.18));
+    background: var(--secondary, rgba(255,255,255,0.04));
+    color: var(--foreground, #e2e8f0);
+    font-size: 11px;
+    cursor: pointer;
+    font-family: var(--font-mono, monospace);
+    transition: all 0.14s ease;
+  }
+  .comp-chip:hover { border-color: #60a5fa; transform: translateY(-1px); }
+  .comp-chip.selected {
+    background: rgba(59,130,246,0.2);
+    border-color: #60a5fa;
+    color: #fff;
+  }
+  .chip-dot { width: 7px; height: 7px; border-radius: 50%; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="top-row">
+      <div class="title-block">
+        <h1>BeniDock v17.4 Modular 3D Hardware Explorer <span style="font-size:11px;font-weight:500;opacity:0.7">(Illustrative Interactive Model • 0–70°C)</span></h1>
+        <p>88 × 60 mm v17.4 Base (Diode-Steered Miller • Level-Shifted Perm FETs • CJ431 + ≥5 V LM393 • TI LM74700 + C_MID • 4-Wire Kelvin) • Pogo Carrier</p>
+      </div>
+      <div class="cam-pills">
+        <button class="pill active" data-cam="iso">Isometric</button>
+        <button class="pill" data-cam="top">Top PCB</button>
+        <button class="pill" data-cam="side">Side Height</button>
+        <button class="pill" data-cam="closeup">Close-Up FETs</button>
+        <button class="pill" id="btn-orbit">Auto-Orbit: ON</button>
+        <button class="pill" id="btn-box">Enclosure: OFF</button>
+      </div>
+    </div>
+
+    <div class="viewport-shell">
+      <canvas id="scene"></canvas>
+
+      <div class="hud-tl">
+        <div class="status-chip">
+          <span class="status-dot" id="hud-dot"></span>
+          <span id="hud-status">DUMB MODE • 15.0 V CHARGING</span>
+        </div>
+        <div class="status-chip" style="font-size:10.5px;font-weight:500;color:#94a3b8" id="hud-sub">
+          Q_BYPASS: ON • Q_BELLY: CLOSED • Q1/Q2: ON (−10 V)
+        </div>
+      </div>
+
+      <div class="hud-hint">Drag to orbit 360° • Scroll to zoom • Hover or click any 3D part to inspect</div>
+    </div>
+
+    <div class="inspector-bar" id="inspector">
+      <div class="insp-left">
+        <div class="insp-ref">
+          <span id="insp-ref">Q1 + Q2</span>
+          <span class="insp-tier tier-ext" id="insp-tier">EXT #3–4 ($6.14)</span>
+          <span class="insp-name" id="insp-name">60 V Ideal-Diode N-FET + −60 V Load-Switch P-FET</span>
+        </div>
+        <div class="insp-meta" id="insp-meta">SO-8 • DMT6016LSS-13 (C151586) + DMP6023LSS-13 (C154911) • >19 V Margin @ 40.8 V Fault</div>
+        <div class="insp-desc" id="insp-desc">Q1 (TI LM74700-Q1 + 1 µF C_MID) cuts reverse current in &lt;1 µs; Q2 (−60 V) uses diode-steered Miller (D_MIL || 470 kΩ) for |V_GS|&lt;=0.71 V on −16.8 V first touch, 38–53 µs sustained cold-break (0.013 mJ), &amp; 2.2 A cap soft-start.</div>
+      </div>
+    </div>
+
+    <div class="ctrl-grid">
+      <div class="ctrl">
+        <label>J1 Wall Brick</label>
+        <button class="btn on" id="btn-j1">15.0 V (OK)</button>
+      </div>
+      <div class="ctrl">
+        <label>JP_DUMB Male Plug</label>
+        <button class="btn on" id="btn-jumper">INSTALLED (Dumb)</button>
+      </div>
+      <div class="ctrl">
+        <label>Stage-2 Smart Card</label>
+        <button class="btn" id="btn-smart">UNPLUGGED</button>
+      </div>
+      <div class="ctrl">
+        <label>Beni / Belly SW1+SW2</label>
+        <button class="btn on" id="btn-belly">SEATED (Closed)</button>
+      </div>
+      <div class="ctrl">
+        <label>ESP32 SMART_ARM</label>
+        <button class="btn" id="btn-arm" disabled>N/A (No Card)</button>
+      </div>
+      <div class="ctrl">
+        <label>J2 Robot Port</label>
+        <button class="btn" id="btn-j2">LOAD (Normal)</button>
+      </div>
+      <div class="ctrl" style="grid-column: span 2;">
+        <label><span>Exploded View (Illustrative — Verify Bench BT0–BT10)</span><span id="exp-val">0%</span></label>
+        <input type="range" id="rng-explode" min="0" max="100" value="0" />
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="comp-dir-head">
+      <div class="comp-dir-title">All v17.4 3D Components — Click Any Part to Highlight &amp; Inspect</div>
+      <div class="comp-dir-sub">Green = JLCPCB Basic ($0 fee) • Blue = Preferred ($0* fee) • Amber = Extended ($3.07 fee, 6 on Base) • Purple = User THT (All Real LCSC MPNs)</div>
+    </div>
+    <div class="comp-chips" id="comp-chips"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  // Detect embedded T3 frame vs standalone file:// open
+  if (window.self !== window.top) {
+    document.body.classList.add('embedded-theme');
+  }
+
+  // =========================================================================
+  // 1. COMPONENT CATALOG (All Real Dimensions in mm, Live JLCPCB C-Numbers!)
+  // =========================================================================
+  // Coordinate system (mm):
+  //   X: [-44 .. +44] (Base PCB width = 88 mm; +X = 15V input wall, -X = XT30/JST wall)
+  //   Y: [-30 .. +30] (Base PCB depth = 60 mm; +Y = rear/north, -Y = front/south)
+  //   Z: 0 = Base PCB bottom, 1.6 = Base PCB top
+  //   Pogo Carrier sits cleanly to the left at X = -64, Y = [-23..+23]
+
+  const COMP_INFO = {
+    BASE_PCB: {
+      ref: 'BASE PCB', name: 'Stage 1 v17.4 Dumb Safe Base (88×60 mm, 0–70°C)', tier: 'basic', tierLabel: '2L FR-4 ($2)',
+      meta: '88.0 × 60.0 × 1.6 mm • 94 SMT • 6 Ext SKUs • 0-Via Top Trunk • 29/29 CPL Verified',
+      desc: 'Drop-in fit for ctrl_box.stl (4× M3 @ 80×52 mm, 3.60 mm keepout). Independently verified 0 opens / 0 shorts / 0 via-in-pad, pad-removal 4-wire Kelvin isolation & all 29 polarized Pin-1 vectors checked against EasyEDA library rotations.'
+    },
+    J1_BARREL: {
+      ref: 'J1', name: 'XKB DC-005-5A-2.0 (5 A / 24 V) Barrel Jack', tier: 'user', tierLabel: 'THT ($0.23)',
+      meta: 'C381116 • Exact XKB 1.0×3.5 mm G85 Slots • 5.90 mm Pitch',
+      desc: 'Exact XKB drawing land pattern (7.7 / 10.6 / 13.6 mm from front edge). Note: sits 10 mm behind 108 mm ctrl_box wall — dry-fit plug overmold through cutout (Gate 0).'
+    },
+    F1: {
+      ref: 'F1', name: 'Littelfuse 4.0 A Fast Fuse', tier: 'ext', tierLabel: 'EXT #1 ($3.07)',
+      meta: '2410 SMD • C27515 • $0.35 • 125 V / 4 A • 10k stock',
+      desc: 'Primary short-circuit protection directly downstream of J1 on the 0-via 1.6–1.8 mm Top copper power superhighway.'
+    },
+    D1: {
+      ref: 'D1', name: 'SMBJ24CA Bidirectional Input TVS', tier: 'pref', tierLabel: 'PREF ($0*)',
+      meta: 'SMB (DO-214AA) • C19077579 • $0.05 • 338k stock',
+      desc: 'Bidirectional ±24 V standoff TVS survives wrong 20–24 V or center-negative −24 V bricks without overheating.'
+    },
+    U_ID: {
+      ref: 'U_ID + C_MID', name: 'TI LM74700QDBVRQ1 Ideal Diode + 1 µF C_MID', tier: 'ext', tierLabel: 'EXT #2 ($3.07)',
+      meta: 'SOT-23-6 (C2941042) • 1:VCAP 2:GND 3:EN 4:CATH 5:GATE 6:ANODE • + C_MID (C1848)',
+      desc: 'Exact TI DBV pinout verified against datasheet table + dedicated 1.0 µF / 50 V X7R cathode cap C_MID on MID. Cuts reverse current in <1 µs (−11 mV) so a +16 V docked robot cannot hold VBUS_15V live when J1 is unplugged.'
+    },
+    Q1_Q2: {
+      ref: 'Q1 + Q2', name: '60 V N-FET (Q1) + −60 V P-FET (Q2)', tier: 'ext', tierLabel: 'EXT #3–4 ($6.14)',
+      meta: 'SO-8 • DMT6016LSS-13 (C151586) + DMP6023LSS-13 (C154911)',
+      desc: 'Genuine Diodes Inc ±60 V MOSFETs give >19.2 V real design margin even under simultaneous +24 V brick + −16.8 V reversed robot (40.8 V port-to-port).'
+    },
+    R_SHUNT: {
+      ref: 'R_SHUNT', name: 'Low-Side 10 mΩ 1% 3 W Shunt (Verified 4-Wire Kelvin)', tier: 'ext', tierLabel: 'EXT #5 ($3.07)',
+      meta: '2512 • C2903468 • Pad-Removal Isolated KELVIN_P/N • 3× 0.40 mm GND Vias',
+      desc: 'Force copper enters bottom half of R_SHUNT.1/2; isolated KELVIN_P/N traces exit top edges (>1.2 mm gap) directly to J_EXP_B.4–5 — verified by automated pad-removal Gerber flood-fill!'
+    },
+    PTC_EXP: {
+      ref: 'PTC_EXP', name: 'Dedicated 30 V / 250 mA Expansion PTC + D_EXP', tier: 'ext', tierLabel: 'EXT #6 ($3.07)',
+      meta: '1206 • 1206L025/30V (C49318349) + B5819W (C8598)',
+      desc: 'On a stiff 15–24 V supply, PTC_EXP thermally limits VBUS_EXP shorts so +3V3_SYS stays up. On a 3 A hiccup/PD brick that folds back first, the shared rail collapses cleanly to fail-dead until fault clears (BT7).'
+    },
+    U_CMP: {
+      ref: 'U_CMP + CJ431', name: 'LM393DR2G (>=5.24 V) + CJ431 + Level Shifters', tier: 'basic', tierLabel: 'BASIC ($0)',
+      meta: 'LM393 (0–70°C) + CJ431 (C3113) + 10 V Zener + 1 nF C_VS + D_LVL/R_LVL',
+      desc: 'Outward-rounded 23-param 0–70°C model bounds: UV 9.82–12.62 V (<14.25 V), OV 16.81–19.74 V (>15.75 V & <20 V). D_LVL_OV/UV + 100 kΩ give Q_PERM >=1.79 V ON & ~0.47 V est. OFF (qualify hot leakage in BT3/BT4a!).'
+    },
+    Q_GATE_DRV: {
+      ref: 'Q_OFF + D_MIL + Q_REV', name: 'Diode-Steered Miller (53 µs WC) + Active −V Veto', tier: 'basic', tierLabel: 'BASIC ($0)',
+      meta: '2× MMBT3904 • 100 nF + D_MIL || 470 kΩ (47 ms rst) • 10 nF C_PERM_OV',
+      desc: 'D_MIL blocks external 100 nF reverse pull-down (internal C_gd sensitivity: 0.71 V @ 84 µs / 0.90 V @ 1 µs) & gives 38–53 µs sustained cold-break (0.013 mJ). Q_REV vetoes live <=−2.5 V ONLY (mechanical keying in Gate 0!).'
+    },
+    D_Z: {
+      ref: 'D_Z', name: 'BZT52C10 10 V Gate Clamp Zener', tier: 'pref', tierLabel: 'PREF ($0*)',
+      meta: 'SOD-123 • C19077408 • $0.02 • 535k stock',
+      desc: 'Clamps Q2 gate-source voltage safely to −10 V when ON (well within ±20 V max rating).'
+    },
+    D2: {
+      ref: 'D2', name: 'SMBJ18CA Bidir Pad TVS (D_OUT Deleted!)', tier: 'pref', tierLabel: 'PREF ($0*)',
+      meta: 'SMB • C19077574 • $0.06 • + 1.0 µF/50 V C_OUT',
+      desc: 'Output Schottky D_OUT deleted (eliminated unfused 65 A reverse short). D2 + 1 µF C_OUT absorb ESD & cable kick safely at ±18 V.'
+    },
+    LED_LIVE: {
+      ref: 'LED_LIVE', name: 'PADS LIVE Red LED + Series 1N4148W', tier: 'basic', tierLabel: 'BASIC ($0)',
+      meta: 'KT-0603R (C2286, CPL 180°) + D_LED_REV (C81598) + 10 kΩ',
+      desc: 'Senses VPOGO_PLUS directly: glows red whenever pads exceed ~2.5 V — BOTH during charging AND when an external +16 V robot battery is on J2! Series 1N4148W blocks −16.8 V.'
+    },
+    U_LDO: {
+      ref: 'U_LDO', name: 'HT7533-1 30 V → 3.3 V Short-Proof LDO', tier: 'basic', tierLabel: 'BASIC ($0)',
+      meta: 'SOT-89-3 • C14289 (CPL 270° Verified) • B5819W D_LDO + 2× 1 kΩ Feed',
+      desc: 'Dedicated to Base safety logic & J3 switches (isolated from VBUS_EXP). Dead-shorted J3.3 (+3V3_SW) stays <=64 mW/R & <=198 mW in U_LDO even at 24 V.'
+    },
+    Q_LOGIC: {
+      ref: '5× AO3400A', name: '5-FET Fail-Dead Stack + Loss-of-Toggle WDT', tier: 'basic', tierLabel: 'BASIC ($0)',
+      meta: 'Q_BELLY + Q_BYPASS + Q_SMART + Q_PERM_OV + Q_PERM_UV',
+      desc: 'Inverted cap ratio (47 nF / 440 nF) rejects single edges (0.27 V < 0.65 V; needs 4–11 edges) and cuts off within 65–133 ms if toggling stops LOW or HIGH (250 Hz ~1.65 V, 1 kHz ~2.06 V).'
+    },
+    Q_TEL: {
+      ref: 'Q_TEL_BELLY', name: 'Unilateral Open-Collector Belly Telemetry', tier: 'basic', tierLabel: 'BASIC ($0)',
+      meta: 'MMBT3904 (C20526) + 10 kΩ -> J_EXP_A.5 (BELLY_TEL_N)',
+      desc: '100% one-way telemetry buffer: a buggy or shorted Stage-2 Smart Card driving J_EXP_A.5 HIGH physically cannot inject current into BELLY_OK!'
+    },
+    PASSIVES: {
+      ref: 'R / C (Basic)', name: '27 JLCPCB Basic SKUs + Biased VPAD_SNS', tier: 'basic', tierLabel: 'BASIC ($0)',
+      meta: '0603 1% R + 50 V X7R MLCC + BAV99 Clamp',
+      desc: 'Includes Kirchhoff biased VPAD_SNS divider (+0.29 V @ −16.8 V, +1.25 V @ 0 V, +2.14 V @ +15.75 V) and all decoupling / hysteresis networks.'
+    },
+    J2_XT30: {
+      ref: 'J2', name: 'AMASS XT30PW-M30.G.Y Power Output', tier: 'user', tierLabel: 'THT ($0.39)',
+      meta: 'C431092 • Centered Ø1.15 / Ø1.85 mm Drills • Dry-Fit Across JLC Tol',
+      desc: 'Exact AMASS 2025V0 drawing (10.00 mm anchor-to-pin, 11.00 mm anchor Y pitch, 5.00 mm power pins) with centered Ø1.15 / Ø1.85 mm Excellon drills. Qualify fit across JLCPCB +0.13/−0.08 mm PTH tolerance before soldering.'
+    },
+    J3_JST: {
+      ref: 'J3', name: '5-Pin JST S5B-XH-A(LF)(SN) Safe-Order Header', tier: 'user', tierLabel: 'THT ($0.14)',
+      meta: 'C263757 • 1:BELLY_OK 2:GND 3:+3V3_SW 4:SW_WL 5:SW_WR',
+      desc: 'Safe pinout puts GND as the ONLY neighbor of BELLY_OK — no single adjacent-pin short can bypass the belly interlock, and 5-pin housing physically rejects legacy 6-pin v16 harnesses!'
+    },
+    J_EXP: {
+      ref: 'J_EXP_A/B + Plug', name: 'Keyed 8.5 mm Female Headers + Male Plug', tier: 'user', tierLabel: 'THT ($0.32)',
+      meta: 'C2897370 (1×7F) + C2897368 (1×5F) + Male Plug C492401/C100114',
+      desc: 'All real orderable LCSC MPNs (13.6 mm total mated stack < 17.9 mm lid). Male shorting plug (C492401 + C100114) mates into female J_EXP_B.1–2 — physically mutually exclusive with Smart Card.'
+    },
+    SMART_PCB: {
+      ref: 'STAGE 2', name: 'Snap-On Smart Daughterboard (Future)', tier: 'user', tierLabel: 'ADD-ON (+$8–12)',
+      meta: '13.6 mm Total Mated Stack < 17.9 mm ctrl_box.stl Lid',
+      desc: 'Unplug the red male JP_DUMB plug first, then snap onto J_EXP_A/B. Base fails DEAD until ESP32 toggles SMART_ARM continuously (e.g. 1 kHz).'
+    },
+    ESP32: {
+      ref: 'U_MCU', name: 'ESP32-S3 / C3 Smart Module', tier: 'user', tierLabel: 'Stage 2 (~$3.50)',
+      meta: 'Wi-Fi + USB-C • Drives Continuous SMART_ARM Toggle',
+      desc: 'Reads unilateral BELLY_TEL_N, SW_WL/WR, signed VPAD_SNS, and low-side INA219/INA226; toggles SMART_ARM continuously (1 kHz nominal).'
+    },
+    INA226: {
+      ref: 'U_INA', name: 'INA219/INA226 Low-Side Current Sensor', tier: 'user', tierLabel: 'Stage 2 (~$3.50)',
+      meta: 'True 4-Wire Kelvin Across R_SHUNT (J_EXP_B.4–5)',
+      desc: 'Isolated KELVIN_N routes directly from R_SHUNT.2 to J_EXP_B.5 — clean 0–30 mV measurement near 0 V without 3 A ground-return offset.'
+    },
+    BUCK_MOD: {
+      ref: 'U_BUCK', name: 'Mini 15 V → 3.3 V Buck (PTC-Protected)', tier: 'user', tierLabel: 'Stage 2 (~$1.50)',
+      meta: 'Fed via J_EXP_A.1 behind D_EXP + 30 V / 250 mA PTC_EXP',
+      desc: 'Draws ~31 mA avg (90 mA TX burst) cleanly below the 250 mA hold current of PTC_EXP.'
+    },
+    CARRIER: {
+      ref: 'CARRIER', name: 'v17.4 Pogo Carrier PCB + 2× Mill-Max 7939', tier: 'user', tierLabel: '$2 PCB + $7 Pins',
+      meta: '5.8 × 46.0 mm 1 oz FR-4 • Ø0.82 mm PTH • 40.0 mm Pitch',
+      desc: 'Tightened Mill-Max 7939 CAD drill (Ø0.82 mm -> 0.74–0.95 mm finished), +/− silkscreen, dual-layer 2.4 mm traces, and 18 AWG silicone leads.'
+    }
+  };
+
+  // =========================================================================
+  // 2. INDEPENDENT SIMULATION & CAMERA STATE (v17.2 Hardware Semantics)
+  // =========================================================================
+  const sim = {
+    j1State: '15v',       // '15v' | '24v' | 'unplugged'
+    jumperIn: true,       // Independent physical male shorting plug in J_EXP_B.1-2
+    smartPlugged: false,  // Independent Stage-2 Smart Card (blocked if jumperIn === true!)
+    conflictMsg: '',      // Warning shown if user tries to mate Smart Card while JP_DUMB is installed
+    bellyClosed: true,    // Independent SW1+SW2 belly switch state
+    armMode: 'low',       // 'low' | 'toggle' (1 kHz WDT OK) | 'edge' (1 edge / stuck HIGH -> WDT OFF!)
+    j2State: 'load',      // 'load' | 'bat16' (+16V robot battery) | 'rev' (-16.8V reversed)
+    explode: 0.0,
+    showBox: false,
+    autoOrbit: true,
+    selectedId: 'Q1_Q2',
+    hoveredId: null,
+    smartLift: 24,
+    pogoPress: 1.0,
+    t: 0
+  };
+
+  const cam = {
+    yaw: -0.62,
+    pitch: 0.58,
+    zoom: 5.05,
+    targetYaw: -0.62,
+    targetPitch: 0.58,
+    targetZoom: 5.05,
+    panX: 8,
+    panY: 2,
+    targetPanX: 8,
+    targetPanY: 2,
+    dragging: false,
+    lastX: 0,
+    lastY: 0
+  };
+
+  // =========================================================================
+  // 3. LIGHTWEIGHT 3D MESH ENGINE (Zero Dependencies, Painter + Lambertian)
+  // =========================================================================
+  const LIGHT_DIR = normalize([0.42, -0.58, 0.70]);
+  const LIGHT2_DIR = normalize([-0.55, 0.35, 0.45]);
+
+  function normalize(v) {
+    const l = Math.hypot(v[0], v[1], v[2]) || 1;
+    return [v[0]/l, v[1]/l, v[2]/l];
+  }
+  function dot(a, b) { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; }
+  function cross(a, b) {
+    return [
+      a[1]*b[2] - a[2]*b[1],
+      a[2]*b[0] - a[0]*b[2],
+      a[0]*b[1] - a[1]*b[0]
+    ];
+  }
+  function hexToRgb(hex) {
+    const h = hex.replace('#','');
+    return [
+      parseInt(h.slice(0,2),16),
+      parseInt(h.slice(2,4),16),
+      parseInt(h.slice(4,6),16)
+    ];
+  }
+  function shadeColor(rgb, factor, alpha=1) {
+    const r = Math.min(255, Math.max(0, Math.round(rgb[0] * factor)));
+    const g = Math.min(255, Math.max(0, Math.round(rgb[1] * factor)));
+    const b = Math.min(255, Math.max(0, Math.round(rgb[2] * factor)));
+    return alpha < 0.999 ? `rgba(${r},${g},${b},${alpha})` : `rgb(${r},${g},${b})`;
+  }
+
+  // Generate an axis-aligned 3D box mesh (6 faces, outward normals)
+  function addBox(faces, id, x, y, z, w, d, h, colorHex, opts = {}) {
+    const x0 = x - w/2, x1 = x + w/2;
+    const y0 = y - d/2, y1 = y + d/2;
+    const z0 = z,       z1 = z + h;
+    const rgb = hexToRgb(colorHex);
+    const alpha = opts.alpha ?? 1.0;
+    const stroke = opts.stroke ?? null;
+    const emissive = opts.emissive ?? 0;
+    const layer = opts.layer ?? 2;
+
+    const v = [
+      [x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0], // bottom 0..3
+      [x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]  // top    4..7
+    ];
+    // Quad vertex indices (CCW looking from outside)
+    const quads = [
+      [4,5,6,7], // +Z top
+      [0,3,2,1], // -Z bottom
+      [0,1,5,4], // -Y front
+      [2,3,7,6], // +Y back
+      [1,2,6,5], // +X right
+      [3,0,4,7]  // -X left
+    ];
+    for (const q of quads) {
+      faces.push({
+        id,
+        pts: [v[q[0]], v[q[1]], v[q[2]], v[q[3]]],
+        rgb,
+        alpha,
+        stroke,
+        emissive,
+        layer
+      });
+    }
+  }
+
+  // Generate a vertical 3D cylinder (octagon/decagon) along Z
+  function addCylZ(faces, id, cx, cy, z0, h, r, colorHex, segs=10, opts={}) {
+    const rgb = hexToRgb(colorHex);
+    const alpha = opts.alpha ?? 1.0;
+    const layer = opts.layer ?? 2;
+    const z1 = z0 + h;
+    const bot = [], top = [];
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const px = cx + Math.cos(a) * r;
+      const py = cy + Math.sin(a) * r;
+      bot.push([px, py, z0]);
+      top.push([px, py, z1]);
+    }
+    for (let i = 0; i < segs; i++) {
+      const j = (i + 1) % segs;
+      faces.push({ id, pts: [bot[i], bot[j], top[j], top[i]], rgb, alpha, stroke: opts.stroke || null, emissive: opts.emissive || 0, layer });
+    }
+    faces.push({ id, pts: top, rgb, alpha, stroke: opts.stroke || null, emissive: opts.emissive || 0, layer });
+    faces.push({ id, pts: [...bot].reverse(), rgb, alpha, stroke: null, emissive: 0, layer });
+  }
+
+  // Generate a horizontal cylinder along X (for Barrel Jack & XT30)
+  function addCylX(faces, id, x0, len, cy, cz, r, colorHex, segs=10, opts={}) {
+    const rgb = hexToRgb(colorHex);
+    const layer = opts.layer ?? 2;
+    const x1 = x0 + len;
+    const left = [], right = [];
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const py = cy + Math.cos(a) * r;
+      const pz = cz + Math.sin(a) * r;
+      left.push([x0, py, pz]);
+      right.push([x1, py, pz]);
+    }
+    for (let i = 0; i < segs; i++) {
+      const j = (i + 1) % segs;
+      faces.push({ id, pts: [left[i], right[i], right[j], left[j]], rgb, alpha: 1, stroke: null, emissive: 0, layer });
+    }
+    faces.push({ id, pts: right, rgb, alpha: 1, stroke: null, emissive: 0, layer });
+    faces.push({ id, pts: [...left].reverse(), rgb, alpha: 1, stroke: null, emissive: 0, layer });
+  }
+
+  // Add a flat 3D trace ribbon on a Z plane
+  function addTrace(faces, id, x0, y0, x1, y1, z, w, colorHex, emissive=0.1, layer=1) {
+    const dx = x1 - x0, dy = y1 - y0;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len * (w / 2);
+    const ny =  dx / len * (w / 2);
+    faces.push({
+      id,
+      pts: [
+        [x0 + nx, y0 + ny, z],
+        [x1 + nx, y1 + ny, z],
+        [x1 - nx, y1 - ny, z],
+        [x0 - nx, y0 - ny, z]
+      ],
+      rgb: hexToRgb(colorHex),
+      alpha: 1,
+      stroke: null,
+      emissive,
+      layer
+    });
+  }
+
+  // Helper: 2-pad SMD component (0603, 1206, 2410, 2512, SMA, SMB, SOD-123)
+  function addSmd2(faces, id, x, y, z, len, wid, h, bodyHex, capHex='#cbd5e1', bandSide=0) {
+    const cap = len * 0.22;
+    addBox(faces, id, x, y, z, len - cap*1.6, wid, h, bodyHex);
+    addBox(faces, id, x - len/2 + cap/2, y, z, cap, wid * 0.96, h * 0.96, capHex);
+    addBox(faces, id, x + len/2 - cap/2, y, z, cap, wid * 0.96, h * 0.96, capHex);
+    if (bandSide !== 0) {
+      addBox(faces, id, x + bandSide * (len * 0.24), y, z + h, len * 0.1, wid * 0.96, 0.08, '#e2e8f0');
+    }
+  }
+
+  // Helper: SO-8 IC with 8 silver gull-wing pins
+  function addSO8(faces, id, x, y, z, colorHex, glowHex=null) {
+    addBox(faces, id, x, y, z + 0.2, 5.0, 4.0, 1.4, colorHex);
+    // Pin 1 dot
+    addCylZ(faces, id, x - 1.6, y + 1.2, z + 1.6, 0.08, 0.35, '#94a3b8', 6);
+    if (glowHex) {
+      addBox(faces, id, x, y, z + 1.62, 2.2, 0.6, 0.12, glowHex, { emissive: 0.75 });
+    }
+    for (let i = 0; i < 4; i++) {
+      const px = x - 1.9 + i * 1.27;
+      addBox(faces, id, px, y - 2.6, z, 0.45, 1.3, 0.35, '#cbd5e1');
+      addBox(faces, id, px, y + 2.6, z, 0.45, 1.3, 0.35, '#cbd5e1');
+    }
+  }
+
+  // Helper: SOT-23 3-pin FET
+  function addSOT23(faces, id, x, y, z, glowHex=null) {
+    addBox(faces, id, x, y, z + 0.15, 2.9, 1.4, 0.95, '#1e293b');
+    addBox(faces, id, x - 0.95, y - 1.0, z, 0.45, 0.7, 0.25, '#cbd5e1');
+    addBox(faces, id, x + 0.95, y - 1.0, z, 0.45, 0.7, 0.25, '#cbd5e1');
+    addBox(faces, id, x,        y + 1.0, z, 0.45, 0.7, 0.25, '#cbd5e1');
+    if (glowHex) {
+      addBox(faces, id, x, y, z + 1.12, 1.2, 0.5, 0.12, glowHex, { emissive: 0.8 });
+    }
+  }
+
+  // =========================================================================
+  // 4. BUILD COMPLETE 3D HARDWARE SCENE EACH FRAME (v17.2 True-Scale Layout!)
+  // =========================================================================
+  function getCircuitState() {
+    const j1Volts   = sim.j1State === '15v' ? 15.0 : (sim.j1State === '24v' ? 24.0 : 0.0);
+    // U_ID (LM74700-Q1) conducts ONLY when J1 > MID (cuts reverse backfeed in <1 us!)
+    const q1IdealOn = (sim.j1State === '15v' || sim.j1State === '24v') && !(sim.j2State === 'bat16' && sim.j1State === '15v');
+    // Illustrative discrete logic presets (0 / 15 / 24 V) using v17.4 nominal UV rise (11.64 V) & OV rise (18.47 V)
+    const ldoOn     = j1Volts >= 4.0;
+    const uvOk      = ldoOn && j1Volts >= 11.64;
+    const ovOk      = ldoOn && j1Volts <= 18.47;
+    const revVeto   = sim.j2State === 'rev'; // Q_REV pulls PERM_OV_G LOW when VPOGO_PLUS <= -1.25 V
+    const qPermUvOn = uvOk;
+    const qPermOvOn = ovOk && !revVeto;
+    const qBellyOn  = ldoOn && sim.bellyClosed;
+    const qBypassOn = ldoOn && sim.jumperIn && !sim.smartPlugged;
+    const qSmartOn  = ldoOn && sim.smartPlugged && sim.armMode === 'toggle'; // >=1 kHz multi-edge AC WDT
+    const q2On      = qBellyOn && (qBypassOn || qSmartOn) && qPermOvOn && qPermUvOn;
+    const forwardCharging = q2On && q1IdealOn && sim.j2State === 'load';
+    // Actual output pad voltage (VPOGO_PLUS) drives LED_LIVE directly (> +2.5 V lights LED_LIVE red!)
+    let vPad = 0.0;
+    if (sim.j2State === 'bat16') vPad = 16.0;
+    else if (sim.j2State === 'rev') vPad = -16.8;
+    else if (forwardCharging) vPad = 15.0;
+    const ledLiveOn = vPad > 2.5; // Honest physics: external +16 V on J2 lights LED_LIVE (~1.4 mA) even when Q2 OFF!
+    const backfeedBlocked = (sim.j2State === 'bat16') && (sim.j1State === 'unplugged' || sim.j1State === '15v');
+    return { j1Volts, q1IdealOn, q2On, qBellyOn, qBypassOn, qSmartOn, qPermOvOn, qPermUvOn, forwardCharging, vPad, ledLiveOn, backfeedBlocked, revVeto };
+  }
+
+  function buildScene() {
+    const faces = [];
+    const particles = [];
+    const st = getCircuitState();
+    const exp = sim.explode;
+    const zBase = 0;
+    const zTop  = 1.6;
+
+    // ---- 1. BASE PCB (88 x 60 x 1.6 mm, Green FR-4 — layer 0) ----
+    addBox(faces, 'BASE_PCB', 0, 0, zBase, 88, 60, 1.6, '#14532d', { stroke: 'rgba(134,239,172,0.22)', layer: 0 });
+    for (const [mx, my] of [[-40,-26],[40,-26],[-40,26],[40,26]]) {
+      addCylZ(faces, 'BASE_PCB', mx, my, zTop, 0.12, 2.7, '#d97706', 10, { layer: 1 });
+      addCylZ(faces, 'BASE_PCB', mx, my, zTop + 0.13, 0.05, 1.6, '#090e1a', 10, { layer: 1 });
+    }
+    for (const [fx, fy] of [[-34, 23], [34, 23], [34, -23]]) {
+      addCylZ(faces, 'BASE_PCB', fx, fy, zTop, 0.08, 0.55, '#fbbf24', 8, { layer: 1 });
+    }
+
+    // ---- Copper Power Traces on Base Top (0-Via Straight-Through Top Trunk!) ----
+    const pwrInCol  = sim.j1State === 'unplugged' ? '#334155' : (sim.j1State === '24v' ? '#f59e0b' : '#0284c7');
+    const pwrOutCol = sim.j2State === 'rev' ? '#ef4444' : (st.vPad > 2.5 ? '#22c55e' : '#334155');
+    const ldoCol    = st.j1Volts >= 4 ? '#15803d' : '#334155';
+    const kelvinCol = sim.smartPlugged ? '#a855f7' : '#581c87';
+
+    // Straight horizontal J1 -> F1 -> Q1 -> Q2 -> J2 (0 vias!)
+    addTrace(faces, 'BASE_PCB', 30.4, -10, 21.5, -10, zTop + 0.04, 2.2, pwrInCol, 0.25);
+    addTrace(faces, 'BASE_PCB', 16.5, -10, 4.0,  -10, zTop + 0.04, 2.2, pwrInCol, 0.25);
+    addTrace(faces, 'BASE_PCB', -1.0, -10, -7.0, -10, zTop + 0.04, 2.2, st.q1IdealOn ? pwrInCol : '#475569', 0.25);
+    addTrace(faces, 'BASE_PCB', -12.5,-10.5, -32.0,-10.5, zTop + 0.04, 2.2, pwrOutCol, st.vPad > 2.5 ? 0.5 : 0.15);
+    // Low-side Return: XT30(-) -> R_SHUNT -> 3x vias -> Bottom GND Bus
+    addTrace(faces, 'BASE_PCB', -32.0,-5.5, -26.0,-3.5, zTop + 0.04, 2.0, '#64748b', 0.15);
+    // Kelvin sense pair from Low-Side R_SHUNT -> J_EXP_B.4-5 (near 0 V!)
+    addTrace(faces, 'BASE_PCB', -23.0, -1, -23.0, 10, zTop + 0.04, 0.65, kelvinCol, 0.35);
+    addTrace(faces, 'BASE_PCB', -23.0, 10, 15, 10, zTop + 0.04, 0.65, kelvinCol, 0.35);
+    // 3.3V switch rail from HT7533-1 -> J3
+    addTrace(faces, 'BASE_PCB', 34, 18, -32, 18, zTop + 0.04, 0.85, ldoCol, 0.25);
+
+    // ---- 2. J1: XKB DC-005-5A-2.0 (5A/24V) Barrel Jack (+X edge) ----
+    addBox(faces, 'J1_BARREL', 36.8, -10, zTop, 14.5, 9.0, 10.8, '#1e293b', { stroke: 'rgba(148,163,184,0.25)' });
+    addCylX(faces, 'J1_BARREL', 44.0, 1.5, -10, zTop + 5.8, 3.8, '#334155', 10);
+    addCylX(faces, 'J1_BARREL', 44.0, 2.0, -10, zTop + 5.8, 1.1, '#e2e8f0', 8);
+    if (sim.j1State !== 'unplugged') {
+      addCylX(faces, 'J1_BARREL', 45.7, 8.5, -10, zTop + 5.8, 3.2, '#0f172a', 10);
+      addCylX(faces, 'J1_BARREL', 54.2, 5.0, -10, zTop + 5.8, 1.8, sim.j1State === '24v' ? '#f59e0b' : '#38bdf8', 8);
+    }
+
+    // ---- 3. F1: 2410 4A Fast Fuse & D1: SMBJ24CA Bidir TVS ----
+    addSmd2(faces, 'F1', 19.5, -10.0, zTop, 6.1, 2.6, 2.6, '#f1f5f9', '#cbd5e1');
+    addSmd2(faces, 'D1', 19.5, -18.0, zTop, 5.3, 3.6, 2.3, '#1f2937', '#cbd5e1', 0);
+
+    // ---- 4. U_ID: TI LM74700QDBVRQ1 (SOT-23-6, DBV) + C_MID (1 µF/50 V Cathode Cap) ----
+    addBox(faces, 'U_ID', 2.5, -3.5, zTop + 0.15, 3.0, 1.8, 1.1, '#1e293b');
+    addBox(faces, 'U_ID', 2.5, -3.5, zTop + 1.28, 1.4, 0.7, 0.14, st.backfeedBlocked ? '#f59e0b' : (st.q1IdealOn ? '#22c55e' : '#475569'), { emissive: 0.85 });
+    addSmd2(faces, 'U_ID', -3.5, -4.0, zTop, 3.2, 1.6, 1.2, '#92400e', '#cbd5e1'); // C_MID 1 uF/50V cathode cap on MID
+
+    // ---- 5. Q1 (+60V DMT6016LSS-13) & Q2 (-60V DMP6023LSS-13) SO-8 MOSFETs ----
+    const q1Glow = st.backfeedBlocked ? '#f59e0b' : (st.q1IdealOn ? '#22c55e' : '#475569');
+    const q2Glow = st.revVeto ? '#ef4444' : (st.q2On ? '#22c55e' : '#475569');
+    addSO8(faces, 'Q1_Q2',  1.5, -10.0, zTop, '#18181b', q1Glow);
+    addSO8(faces, 'Q1_Q2', -9.5, -10.0, zTop, '#18181b', q2Glow);
+
+    // Visual blocking barriers when protection activates
+    if (st.backfeedBlocked) {
+      addBox(faces, 'U_ID', 5.8, -10, zTop + 0.2, 0.7, 13.0, 8.5, '#f59e0b', { alpha: 0.55, emissive: 0.9 });
+    }
+    if (st.revVeto) {
+      addBox(faces, 'Q1_Q2', -15.5, -10, zTop + 0.2, 0.7, 13.0, 8.5, '#ef4444', { alpha: 0.55, emissive: 0.9 });
+    } else if (sim.j1State === '24v') {
+      addBox(faces, 'U_CMP', -4.0, -10, zTop + 0.2, 0.7, 13.0, 8.5, '#f59e0b', { alpha: 0.55, emissive: 0.9 });
+    }
+
+    // ---- 6. R_SHUNT (Low-Side 2512) & PTC_EXP (30V/250mA 1206) ----
+    addSmd2(faces, 'R_SHUNT', -23.0, -3.5, zTop, 6.4, 3.2, 1.1, '#1e1b4b', '#cbd5e1');
+    addBox(faces, 'R_SHUNT', -23.0, -3.5, zTop + 1.1, 3.0, 2.2, 0.08, '#a78bfa', { emissive: 0.45 });
+    addSmd2(faces, 'PTC_EXP', 19.5, 3.0, zTop, 3.2, 1.6, 1.1, '#065f46', '#cbd5e1');
+    addSmd2(faces, 'PTC_EXP', 19.0, -2.5, zTop, 3.7, 1.6, 1.1, '#1e293b', '#cbd5e1', -1); // D_EXP
+
+    // ---- 7. U_CMP: LM393DR2G Decoupled-Hysteresis Window Comparator ----
+    addSO8(faces, 'U_CMP', 12.5, -1.0, zTop, '#1e293b', (sim.j1State === '24v' || sim.j1State === 'unplugged') ? '#ef4444' : '#38bdf8');
+
+    // ---- 8. D_Z, D2 (NO D_OUT!), LED_LIVE (Driven directly by VPOGO_PLUS > 2.5V!) ----
+    addSmd2(faces, 'D_Z',      1.5,   -17.2, zTop, 3.7, 1.6, 1.2, '#1e293b', '#cbd5e1', -1);
+    addSmd2(faces, 'D2',       -22.5, -14.0, zTop, 5.3, 3.6, 2.3, '#1f2937', '#cbd5e1', 0);
+    addSmd2(faces, 'LED_LIVE', -23.5, -23.0, zTop, 3.7, 1.6, 1.1, '#1e293b', '#cbd5e1', -1); // D_LED_REV
+    addSmd2(faces, 'LED_LIVE', -17.5, -23.0, zTop, 1.8, 1.0, 0.9, st.ledLiveOn ? '#ef4444' : '#450a0a', '#cbd5e1');
+    if (st.ledLiveOn) {
+      addBox(faces, 'LED_LIVE', -17.5, -23.0, zTop + 0.92, 1.3, 0.8, 0.35, '#ff3b30', { emissive: 1.0 });
+    }
+
+    // ---- 9. Q_OFF & Q_REV (2x MMBT3904) + Q_TEL_BELLY (1-Way Telemetry!) ----
+    addSOT23(faces, 'Q_GATE_DRV', -5.0, -22.5, zTop, st.q2On ? '#64748b' : '#38bdf8');
+    addSOT23(faces, 'Q_GATE_DRV',  0.0,   1.0, zTop, st.revVeto ? '#ef4444' : '#475569');
+    addSmd2(faces,  'Q_GATE_DRV', -16.0, -15.0, zTop, 1.6, 0.8, 0.7, '#92400e', '#cbd5e1'); // C_MILLER 100nF/50V
+    addSOT23(faces, 'Q_TEL',      -17.5, 18.5, zTop, st.qBellyOn ? '#38bdf8' : '#475569');
+
+    // ---- 10. U_LDO: HT7533-1 SOT-89-3 + D_LDO ----
+    addBox(faces, 'U_LDO', 34.0, 4.5, zTop + 0.1, 4.5, 2.5, 1.5, '#1e293b');
+    addBox(faces, 'U_LDO', 34.0, 6.3, zTop, 1.8, 1.2, 0.35, '#cbd5e1');
+    for (const dx of [-1.5, 0, 1.5]) {
+      addBox(faces, 'U_LDO', 34.0 + dx, 2.7, zTop, 0.45, 1.2, 0.3, '#cbd5e1');
+    }
+    addBox(faces, 'U_LDO', 34.0, 4.5, zTop + 1.62, 1.6, 0.6, 0.1, st.j1Volts >= 4 ? '#22c55e' : '#475569', { emissive: 0.7 });
+    addSmd2(faces, 'U_LDO', 25.0, -2.5, zTop, 3.7, 1.6, 1.1, '#1e293b', '#cbd5e1', -1); // D_LDO
+
+    // ---- 11. 5x AO3400A Fail-Dead Stack (Q_BELLY, Q_SMART, Q_BYPASS, Q_PERM_OV, Q_PERM_UV) ----
+    addSOT23(faces, 'Q_LOGIC', -10.5,  7.5, zTop, st.qBellyOn  ? '#22c55e' : '#f59e0b');
+    addSOT23(faces, 'Q_LOGIC',  -5.0, 11.0, zTop, st.qSmartOn  ? '#38bdf8' : (sim.armMode === 'edge' ? '#ef4444' : '#475569'));
+    addSOT23(faces, 'Q_LOGIC',   6.5, 12.0, zTop, st.qBypassOn ? '#22c55e' : '#475569');
+    addSOT23(faces, 'Q_LOGIC',   7.5,-22.5, zTop, st.qPermOvOn ? '#22c55e' : '#ef4444');
+    addSOT23(faces, 'Q_LOGIC',  13.0,-22.5, zTop, st.qPermUvOn ? '#22c55e' : '#ef4444');
+
+    // ---- 12. Basic 0603/1206 Passives + BAV99 Clamp ----
+    const caps = [[11.5, -18.0, 3.2, 1.6, 1.4], [-22.5, -18.8, 3.2, 1.6, 1.4], [34.0, 12.5, 3.2, 1.6, 1.4], [34.0, 17.5, 3.2, 1.6, 1.4]];
+    for (const [cx, cy, l, w, h] of caps) {
+      addSmd2(faces, 'PASSIVES', cx, cy, zTop, l, w, h, '#92400e', '#cbd5e1');
+    }
+    const ress = [[-28.5, 18], [-28.5, 14], [-23.5, 14], [-18.5, 14], [-28.5, 10.5], [-23.5, 10.5], [-18.5, 10.5], [-28.5, 6.5], [-16.2, 2.0], [-16.2, -1.0], [25.5, 14.2], [25.5, 17.4], [25.5, 20.6]];
+    for (const [rx, ry] of ress) {
+      addSmd2(faces, 'PASSIVES', rx, ry, zTop, 1.6, 0.8, 0.55, '#0f172a', '#cbd5e1');
+    }
+    addSOT23(faces, 'PASSIVES', -14.2, 5.5, zTop, null);
+
+    // ---- 13. J2: AMASS XT30PW-M30.G.Y (-X wall, exact 10.00mm anchor spacing!) ----
+    addBox(faces, 'J2_XT30', -38.0, -8, zTop, 13.5, 11.0, 5.8, '#eab308', { stroke: 'rgba(161,98,7,0.5)' });
+    addCylX(faces, 'J2_XT30', -45.5, 1.8, -10.5, zTop + 2.9, 1.2, '#f59e0b', 8);
+    addCylX(faces, 'J2_XT30', -45.5, 1.8, -5.5,  zTop + 2.9, 1.2, '#f59e0b', 8);
+
+    // ---- 14. J3: 5-Pin JST S5B-XH-A(LF)(SN) (-X wall — rejects 6-pin v16 plug!) ----
+    addBox(faces, 'J3_JST', -39.5, 12, zTop, 11.2, 14.9, 7.2, '#e2e8f0', { stroke: 'rgba(148,163,184,0.4)' });
+    for (let i = 0; i < 5; i++) {
+      addCylX(faces, 'J3_JST', -45.2, 1.4, 7.0 + i * 2.5, zTop + 3.6, 0.35, '#94a3b8', 6);
+    }
+
+    // ---- 15. PERPENDICULAR KEYED 8.5 mm FEMALE HEADERS (PM254) + MALE SHORTING PLUG (C492401+C100114) ----
+    addBox(faces, 'J_EXP', -5.0, 22.0, zTop, 18.4, 2.8, 8.5, '#111827', { stroke: 'rgba(245,158,11,0.5)' });
+    for (let i = 0; i < 7; i++) {
+      addBox(faces, 'J_EXP', -12.62 + i * 2.54, 22.0, zTop + 8.5, 0.9, 0.9, 0.25, '#f59e0b');
+    }
+    addBox(faces, 'J_EXP', 15.0, 15.0, zTop, 2.8, 13.4, 8.5, '#111827', { stroke: 'rgba(245,158,11,0.5)' });
+    for (let i = 0; i < 5; i++) {
+      addBox(faces, 'J_EXP', 15.0, 20.08 - i * 2.54, zTop + 8.5, 0.9, 0.9, 0.25, '#f59e0b');
+    }
+    // Independent Physical Male Shorting Plug (C492401 1x2M + C100114 red-marked cap) seated in female J_EXP_B.1-2!
+    if (sim.jumperIn) {
+      addBox(faces, 'J_EXP', 15.0, 18.81, zTop + 8.6, 2.6, 5.2, 5.4, '#dc2626', { stroke: '#fca5a5', emissive: 0.25, layer: 2 });
+    }
+
+    // ---- 16. STAGE 2: SNAP-ON SMART DAUGHTERBOARD (13.6 mm total mated stack < 17.9 mm ctrl_box lid!) ----
+    const zSmart = zTop + 8.5 + sim.smartLift + exp * 22;
+    const smartAlpha = sim.smartPlugged ? 1.0 : 0.42;
+    for (let i = 0; i < 7; i++) {
+      addBox(faces, 'SMART_PCB', -12.62 + i * 2.54, 22.0, zSmart - 5.2, 0.65, 0.65, 5.2, '#fbbf24', { alpha: smartAlpha, layer: 3 });
+    }
+    for (let i = 0; i < 5; i++) {
+      addBox(faces, 'SMART_PCB', 15.0, 20.08 - i * 2.54, zSmart - 5.2, 0.65, 0.65, 5.2, '#fbbf24', { alpha: smartAlpha, layer: 3 });
+    }
+    addBox(faces, 'SMART_PCB', 1.5, 16.5, zSmart, 36, 20, 1.6, '#1d4ed8', { alpha: smartAlpha, stroke: 'rgba(147,197,253,0.45)', layer: 3 });
+    addBox(faces, 'ESP32', 8.0, 16.0, zSmart + 1.6, 16.0, 17.5, 1.0, '#1e293b', { alpha: smartAlpha, layer: 4 });
+    addBox(faces, 'ESP32', 8.0, 15.0, zSmart + 2.6, 11.0, 10.5, 2.2, '#cbd5e1', { alpha: smartAlpha, stroke: 'rgba(15,23,42,0.35)', layer: 4 });
+    addBox(faces, 'ESP32', 8.0, 23.5, zSmart + 2.6, 7.0, 2.8, 2.0, '#94a3b8', { alpha: smartAlpha, layer: 4 });
+    if (sim.smartPlugged) {
+      const ledCol = sim.armMode === 'toggle' ? '#38bdf8' : (sim.armMode === 'edge' ? '#ef4444' : '#22c55e');
+      addBox(faces, 'ESP32', 13, 20.5, zSmart + 2.7, 1.4, 1.4, 0.5, ledCol, { emissive: 0.9, layer: 4 });
+    }
+    addBox(faces, 'INA226', -8.0, 19.5, zSmart + 1.6, 9.5, 7.5, 1.0, '#5b21b6', { alpha: smartAlpha, layer: 4 });
+    addBox(faces, 'INA226', -8.0, 19.5, zSmart + 2.6, 3.4, 3.4, 1.0, '#0f172a', { alpha: smartAlpha, layer: 4 });
+    addBox(faces, 'BUCK_MOD', -9.0, 11.0, zSmart + 1.6, 11.0, 7.5, 1.0, '#047857', { alpha: smartAlpha, layer: 4 });
+    addBox(faces, 'BUCK_MOD', -7.0, 11.0, zSmart + 2.6, 4.8, 4.8, 2.8, '#334155', { alpha: smartAlpha, layer: 4 });
+
+    // ---- 17. SIDE-BY-SIDE 5.8 x 46 mm v17.2 POGO CARRIER + MILL-MAX 7939 PINS ----
+    const xCar = -64 - exp * 12;
+    const zCar = zBase + exp * 8;
+    addBox(faces, 'CARRIER', xCar, 0, zCar, 5.8, 46.0, 1.6, '#14532d', { stroke: 'rgba(134,239,172,0.3)', layer: 0 });
+    addTrace(faces, 'CARRIER', -45, -10.5, xCar + 1.5, -14.5, zCar + 2.5, 1.6, sim.j2State === 'rev' ? '#ef4444' : '#dc2626', st.vPad > 2.5 ? 0.45 : 0.1, 1);
+    addTrace(faces, 'CARRIER', -45, -5.5,  xCar + 1.5, +14.5, zCar + 2.5, 1.6, '#475569', 0.05, 1);
+    const strokeComp = sim.pogoPress * 2.2;
+    for (const py of [-20, 20]) {
+      addCylZ(faces, 'CARRIER', xCar, py, zCar + 1.6, 0.5, 1.3, '#fbbf24', 10, { layer: 2 });
+      addCylZ(faces, 'CARRIER', xCar, py, zCar + 2.1, 6.2, 0.85, '#d97706', 10, { layer: 2 });
+      addCylZ(faces, 'CARRIER', xCar, py, zCar + 8.3 - strokeComp, 3.2, 0.55, '#fde047', 8, { layer: 2 });
+      addCylZ(faces, 'CARRIER', xCar, py, zCar - 2.6, 2.6, 0.35, '#fbbf24', 8, { layer: 0 });
+    }
+    addBox(faces, 'CARRIER', xCar, -14.5, zCar + 1.6, 2.8, 3.6, 0.4, '#fbbf24', { layer: 1 });
+    addBox(faces, 'CARRIER', xCar, +14.5, zCar + 1.6, 2.8, 3.6, 0.4, '#fbbf24', { layer: 1 });
+
+    // ---- 18. OPTIONAL TRANSLUCENT ENCLOSURE (ctrl_box.stl 108 x 78 x 28 mm) ----
+    if (sim.showBox) {
+      const zBox = -5.5 - exp * 16;
+      addBox(faces, 'BASE_PCB', 0, 0, zBox, 108, 78, 2.5, '#64748b', { alpha: 0.22, stroke: 'rgba(148,163,184,0.35)', layer: -1 });
+      addBox(faces, 'BASE_PCB', 0, -37.5, zBox + 2.5, 108, 3, 25.5, '#64748b', { alpha: 0.14, stroke: 'rgba(148,163,184,0.28)', layer: 5 });
+      addBox(faces, 'BASE_PCB', 0, +37.5, zBox + 2.5, 108, 3, 25.5, '#64748b', { alpha: 0.14, stroke: 'rgba(148,163,184,0.28)', layer: 5 });
+      addBox(faces, 'BASE_PCB', +52.5, 0, zBox + 2.5, 3, 72, 25.5, '#64748b', { alpha: 0.14, stroke: 'rgba(148,163,184,0.28)', layer: 5 });
+      addBox(faces, 'BASE_PCB', -52.5, 0, zBox + 2.5, 3, 72, 25.5, '#64748b', { alpha: 0.14, stroke: 'rgba(148,163,184,0.28)', layer: 5 });
+      for (const [mx, my] of [[-40,-26],[40,-26],[-40,26],[40,26]]) {
+        addCylZ(faces, 'BASE_PCB', mx, my, zBox + 2.5, 5.5, 3.2, '#94a3b8', 8, { alpha: 0.45, layer: -1 });
+      }
+    }
+
+    // ---- 19. ANIMATED 3D ELECTRON / FAULT PARTICLES ----
+    if (st.forwardCharging) {
+      const path = [
+        [55, -10, zTop + 5.8], [30, -10, zTop + 1.5], [19.5, -10, zTop + 1.5],
+        [1.5, -10, zTop + 1.5], [-9.5, -10, zTop + 1.5], [-22.5, -10.5, zTop + 1.5],
+        [-38, -10.5, zTop + 2.5], [xCar, -14.5, zCar + 2.6], [xCar, -20, zCar + 9.5 - strokeComp]
+      ];
+      for (let i = 0; i < 14; i++) {
+        const u = ((sim.t * 0.45 + i / 14) % 1) * (path.length - 1);
+        const idx = Math.floor(u), f = u - idx;
+        const a = path[idx], b = path[Math.min(path.length - 1, idx + 1)];
+        particles.push({
+          pt: [a[0] + (b[0]-a[0])*f, a[1] + (b[1]-a[1])*f, a[2] + (b[2]-a[2])*f],
+          color: idx >= 4 ? '#4ade80' : '#38bdf8',
+          r: 2.8
+        });
+      }
+    } else if (st.backfeedBlocked) {
+      const path = [[xCar, -20, zCar + 9.5], [xCar, -14.5, zCar + 2.6], [-38, -10.5, zTop + 2.5], [5.5, -10, zTop + 2.2]];
+      for (let i = 0; i < 8; i++) {
+        const u = ((sim.t * 0.65 + i / 8) % 1) * (path.length - 1);
+        const idx = Math.floor(u), f = u - idx;
+        const a = path[idx], b = path[Math.min(path.length - 1, idx + 1)];
+        particles.push({ pt: [a[0] + (b[0]-a[0])*f, a[1] + (b[1]-a[1])*f, a[2] + (b[2]-a[2])*f], color: '#fbbf24', r: 3.0 });
+      }
+    } else if (st.revVeto) {
+      const path = [[xCar, -20, zCar + 9.5], [xCar, -14.5, zCar + 2.6], [-38, -10.5, zTop + 2.5], [-16.0, -10, zTop + 2.2]];
+      for (let i = 0; i < 8; i++) {
+        const u = ((sim.t * 0.7 + i / 8) % 1) * (path.length - 1);
+        const idx = Math.floor(u), f = u - idx;
+        const a = path[idx], b = path[Math.min(path.length - 1, idx + 1)];
+        particles.push({ pt: [a[0] + (b[0]-a[0])*f, a[1] + (b[1]-a[1])*f, a[2] + (b[2]-a[2])*f], color: '#f87171', r: 3.1 });
+      }
+    } else if (sim.j1State === '24v') {
+      const path = [[55, -10, zTop + 5.8], [30, -10, zTop + 1.5], [19.5, -10, zTop + 1.5], [-3.5, -10, zTop + 2.2]];
+      for (let i = 0; i < 8; i++) {
+        const u = ((sim.t * 0.7 + i / 8) % 1) * (path.length - 1);
+        const idx = Math.floor(u), f = u - idx;
+        const a = path[idx], b = path[Math.min(path.length - 1, idx + 1)];
+        particles.push({ pt: [a[0] + (b[0]-a[0])*f, a[1] + (b[1]-a[1])*f, a[2] + (b[2]-a[2])*f], color: '#fbbf24', r: 3.1 });
+      }
+    }
+
+    return { faces, particles };
+  }
+
+  // =========================================================================
+  // 5. CAMERA PROJECTION, HIT-TESTING & RENDER LOOP
+  // =========================================================================
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+  let projectedHitPolys = [];
+
+  function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(300, Math.round(rect.width * dpr));
+    canvas.height = Math.max(260, Math.round(rect.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function project(pt, w, h) {
+    // Translate to pan center (world center roughly X=-8, Y=0, Z=5)
+    const x = pt[0] + cam.panX;
+    const y = pt[1] + cam.panY;
+    const z = pt[2] - 6;
+
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+
+    // Rotate around Z (yaw)
+    const x1 = x * cy - y * sy;
+    const y1 = x * sy + y * cy;
+    // Rotate around X (pitch)
+    const y2 = y1 * cp - z * sp;
+    const z2 = y1 * sp + z * cp;
+
+    const fov = 340;
+    const dist = 165;
+    const scale = (fov / (dist - y2)) * (cam.zoom / 2.6) * (w / 700);
+    return {
+      sx: w / 2 + x1 * scale,
+      sy: h / 2 - z2 * scale,
+      depth: y2
+    };
+  }
+
+  function pointInPoly(px, py, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i].sx, yi = poly[i].sy;
+      const xj = poly[j].sx, yj = poly[j].sy;
+      if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / ((yj - yi) || 1e-6) + xi)) {
+        inside = !inside;
+      }
+    }
+    return inside;
+  }
+
+  function drawFrame() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const W = rect.width, H = rect.height;
+
+    // Smoothly animate camera & mechanical states
+    if (sim.autoOrbit && !cam.dragging) {
+      cam.targetYaw += 0.0035;
+    }
+    cam.yaw   += (cam.targetYaw   - cam.yaw)   * 0.12;
+    cam.pitch += (cam.targetPitch - cam.pitch) * 0.12;
+    cam.zoom  += (cam.targetZoom  - cam.zoom)  * 0.12;
+    cam.panX  += (cam.targetPanX  - cam.panX)  * 0.12;
+    cam.panY  += (cam.targetPanY  - cam.panY)  * 0.12;
+
+    const targetLift = sim.smartPlugged ? 0.0 : 22.0;
+    sim.smartLift += (targetLift - sim.smartLift) * 0.13;
+    const targetPress = sim.bellyClosed ? 1.0 : 0.0;
+    sim.pogoPress += (targetPress - sim.pogoPress) * 0.18;
+    sim.t += 0.016;
+
+    ctx.clearRect(0, 0, W, H);
+
+    // Subtle engineering grid floor
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+    ctx.lineWidth = 1;
+    for (let gx = -90; gx <= 70; gx += 16) {
+      const a = project([gx, -48, -6], W, H);
+      const b = project([gx,  48, -6], W, H);
+      ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+    }
+    for (let gy = -48; gy <= 48; gy += 16) {
+      const a = project([-90, gy, -6], W, H);
+      const b = project([ 70, gy, -6], W, H);
+      ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+    }
+
+    const { faces, particles } = buildScene();
+    const renderList = [];
+
+    for (const f of faces) {
+      // Face normal in world space
+      const p0 = f.pts[0], p1 = f.pts[1], p2 = f.pts[2];
+      const e1 = [p1[0]-p0[0], p1[1]-p0[1], p1[2]-p0[2]];
+      const e2 = [p2[0]-p0[0], p2[1]-p0[1], p2[2]-p0[2]];
+      const n  = normalize(cross(e1, e2));
+
+      const proj = f.pts.map(p => project(p, W, H));
+      // Signed 2D area for backface culling (keep translucent faces double-sided)
+      const area = (proj[1].sx - proj[0].sx) * (proj[2].sy - proj[0].sy) -
+                   (proj[2].sx - proj[0].sx) * (proj[1].sy - proj[0].sy);
+      if (f.alpha >= 0.99 && area > 0) continue;
+
+      let depth = 0;
+      for (const p of proj) depth += p.depth;
+      depth /= proj.length;
+
+      // Two-light Lambertian shading
+      const l1 = Math.max(0, dot(n, LIGHT_DIR));
+      const l2 = Math.max(0, dot(n, LIGHT2_DIR));
+      let shade = 0.36 + l1 * 0.62 + l2 * 0.24 + (f.emissive || 0);
+      const isHighlight = (f.id === sim.selectedId || f.id === sim.hoveredId) && f.id !== 'BASE_PCB';
+      if (isHighlight) shade += 0.28;
+
+      renderList.push({
+        id: f.id,
+        proj,
+        depth,
+        layer: f.layer ?? 2,
+        fill: shadeColor(f.rgb, shade, f.alpha),
+        stroke: isHighlight ? '#fbbf24' : (f.stroke || (f.alpha < 0.99 ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.28)')),
+        lw: isHighlight ? 1.5 : 0.7
+      });
+    }
+
+    // Layered painter's sort: PCB substrates (layer 0) -> traces (1) -> Base parts (2) -> Smart PCB (3) -> Smart parts (4) -> Enclosure (5)
+    renderList.sort((a, b) => (a.layer - b.layer) || (a.depth - b.depth));
+    projectedHitPolys = renderList;
+
+    for (const r of renderList) {
+      ctx.beginPath();
+      ctx.moveTo(r.proj[0].sx, r.proj[0].sy);
+      for (let i = 1; i < r.proj.length; i++) ctx.lineTo(r.proj[i].sx, r.proj[i].sy);
+      ctx.closePath();
+      ctx.fillStyle = r.fill;
+      ctx.fill();
+      if (r.stroke) {
+        ctx.strokeStyle = r.stroke;
+        ctx.lineWidth = r.lw;
+        ctx.stroke();
+      }
+    }
+
+    // Draw glowing animated 3D current / fault particles
+    for (const p of particles) {
+      const sp = project(p.pt, W, H);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(sp.sx, sp.sy, p.r * 2.1, 0, Math.PI * 2);
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = 0.28;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(sp.sx, sp.sy, p.r, 0, Math.PI * 2);
+      ctx.globalAlpha = 0.98;
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Floating 3D callout labels for key blocks (v17.2 — spaced for zero overlap!)
+    const labels = [
+      { pt: [41, -13, 14.5], text: 'XKB 5A (1x3.5)' },
+      { pt: [-9, -18, 5.0], text: '±60V Q1/Q2' },
+      { pt: [13, 2, 8.8], text: 'CJ431 + LM393' },
+      { pt: [-24, -1, 6.2], text: '4-Wire 10mΩ' },
+      { pt: [17, 19, 15.5], text: sim.jumperIn ? 'Male Plug (Dumb)' : (sim.smartPlugged ? '8.5mm Keyed Hdrs' : 'Plug Empty (Dead)') },
+      { pt: [6, 17, 16 + sim.smartLift + sim.explode * 22], text: sim.smartPlugged ? 'Stage-2 Smart (Mated)' : 'Stage-2 Smart (Optional)' },
+      { pt: [-64 - sim.explode * 12, 0, 14 + sim.explode * 8], text: 'v17.4 Mill-Max Pogos' }
+    ];
+    ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.textAlign = 'center';
+    for (const lb of labels) {
+      const sp = project(lb.pt, W, H);
+      const tw = ctx.measureText(lb.text).width + 10;
+      ctx.fillStyle = 'rgba(9, 14, 26, 0.78)';
+      ctx.beginPath();
+      ctx.roundRect(sp.sx - tw/2, sp.sy - 9, tw, 16, 4);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(148,163,184,0.28)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(lb.text, sp.sx, sp.sy + 2.5);
+    }
+
+    requestAnimationFrame(drawFrame);
+  }
+
+  // =========================================================================
+  // 6. POINTER INTERACTION (ORBIT, ZOOM, COMPONENT PICKING)
+  // =========================================================================
+  function pickAt(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const mx = clientX - rect.left;
+    const my = clientY - rect.top;
+    // Iterate front-to-back
+    for (let i = projectedHitPolys.length - 1; i >= 0; i--) {
+      const r = projectedHitPolys[i];
+      if (pointInPoly(mx, my, r.proj)) return r.id;
+    }
+    return null;
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    cam.dragging = true;
+    cam.lastX = e.clientX;
+    cam.lastY = e.clientY;
+    cam.downX = e.clientX;
+    cam.downY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (cam.dragging) {
+      const dx = e.clientX - cam.lastX;
+      const dy = e.clientY - cam.lastY;
+      cam.lastX = e.clientX;
+      cam.lastY = e.clientY;
+      cam.targetYaw += dx * 0.008;
+      cam.targetPitch = Math.max(-0.15, Math.min(1.48, cam.targetPitch + dy * 0.008));
+      sim.autoOrbit = false;
+      updateUI();
+    } else {
+      const hit = pickAt(e.clientX, e.clientY);
+      if (hit !== sim.hoveredId) {
+        sim.hoveredId = hit;
+        if (hit && COMP_INFO[hit]) updateInspector(hit);
+      }
+    }
+  });
+  canvas.addEventListener('pointerup', e => {
+    cam.dragging = false;
+    if (Math.hypot(e.clientX - cam.downX, e.clientY - cam.downY) < 5) {
+      const hit = pickAt(e.clientX, e.clientY);
+      if (hit && COMP_INFO[hit]) {
+        sim.selectedId = hit;
+        updateInspector(hit);
+        updateChips();
+      }
+    }
+  });
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    cam.targetZoom = Math.max(2.6, Math.min(9.5, cam.targetZoom - e.deltaY * 0.003));
+  }, { passive: false });
+
+  // =========================================================================
+  // 7. UI CONTROLS & COMPONENT INSPECTOR
+  // =========================================================================
+  const el = id => document.getElementById(id);
+
+  function updateInspector(id) {
+    const info = COMP_INFO[id] || COMP_INFO.Q1_Q2;
+    el('insp-ref').textContent = info.ref;
+    const t = el('insp-tier');
+    t.textContent = info.tierLabel;
+    t.className = 'insp-tier tier-' + info.tier;
+    el('insp-name').textContent = info.name;
+    el('insp-meta').textContent = info.meta;
+    el('insp-desc').textContent = info.desc;
+  }
+
+  function updateUI() {
+    const st = getCircuitState();
+    el('btn-orbit').textContent = 'Auto-Orbit: ' + (sim.autoOrbit ? 'ON' : 'OFF');
+    el('btn-orbit').classList.toggle('active', sim.autoOrbit);
+    el('btn-box').textContent = 'Enclosure: ' + (sim.showBox ? 'ON' : 'OFF');
+    el('btn-box').classList.toggle('active', sim.showBox);
+
+    const bj1 = el('btn-j1');
+    const j1Labels = { '15v': '15.0 V (OK)', '24v': '24.0 V (OVLO!)', 'unplugged': 'UNPLUGGED (0 V)' };
+    bj1.textContent = j1Labels[sim.j1State];
+    bj1.className = 'btn ' + (sim.j1State === '15v' ? 'on' : (sim.j1State === '24v' ? 'danger' : 'warn'));
+
+    const bjp = el('btn-jumper');
+    bjp.textContent = sim.jumperIn ? 'INSTALLED (Dumb)' : 'REMOVED (Open)';
+    bjp.className = 'btn ' + (sim.jumperIn ? 'on' : '');
+
+    const bs = el('btn-smart');
+    bs.textContent = sim.smartPlugged ? 'PLUGGED IN (Smart)' : (sim.jumperIn ? 'BLOCKED BY PLUG' : 'UNPLUGGED');
+    bs.className = 'btn ' + (sim.smartPlugged ? 'blue' : '');
+
+    const bb = el('btn-belly');
+    bb.textContent = sim.bellyClosed ? 'SEATED (Closed)' : 'LIFTED / EMPTY';
+    bb.className = 'btn ' + (sim.bellyClosed ? 'on' : 'warn');
+
+    const ba = el('btn-arm');
+    ba.disabled = !sim.smartPlugged;
+    if (!sim.smartPlugged) {
+      ba.textContent = 'N/A (No Smart Card)';
+      ba.className = 'btn';
+    } else if (sim.armMode === 'toggle') {
+      ba.textContent = '1 kHz TOGGLE (Armed)';
+      ba.className = 'btn on';
+    } else if (sim.armMode === 'edge') {
+      ba.textContent = '1 EDGE / STUCK (OFF!)';
+      ba.className = 'btn danger';
+    } else {
+      ba.textContent = 'LOW (Boot / Safe)';
+      ba.className = 'btn';
+    }
+
+    const bj2 = el('btn-j2');
+    const j2Labels = { load: 'LOAD (Normal)', bat16: '+16.0 V BATTERY', rev: '−16.8 V REVERSED' };
+    bj2.textContent = j2Labels[sim.j2State];
+    bj2.className = 'btn ' + (sim.j2State === 'rev' ? 'danger' : (sim.j2State === 'bat16' ? 'warn' : ''));
+
+    // HUD status chip (honest v17.2 physics!)
+    const dot = el('hud-dot');
+    const txt = el('hud-status');
+    const sub = el('hud-sub');
+    if (sim.conflictMsg) {
+      dot.style.background = '#f59e0b'; dot.style.boxShadow = '0 0 8px #f59e0b';
+      txt.textContent = sim.conflictMsg;
+      sub.textContent = 'Male JP_DUMB plug & Stage-2 Smart Card share J_EXP_B.1–2 (mutually exclusive!)';
+    } else if (sim.j2State === 'bat16' && sim.j1State === 'unplugged') {
+      dot.style.background = '#f59e0b'; dot.style.boxShadow = '0 0 8px #f59e0b';
+      txt.textContent = 'J1 UNPLUGGED + 16 V ROBOT • LM74700 BLOCKS BACKFEED (<1 µs)';
+      sub.textContent = `Q1 blocks J2->VBUS_15V (J1 dead once brick caps drain; BT5b) • VPOGO = +16.0 V • LED_LIVE: RED`;
+    } else if (sim.j1State === '24v') {
+      dot.style.background = '#f59e0b'; dot.style.boxShadow = '0 0 8px #f59e0b';
+      txt.textContent = '24 V WRONG BRICK • CJ431+LM393 OVLO TRIPPED (<=19.74 V WC)';
+      sub.textContent = `Q_PERM_OV <=0.47 V (D_LVL) • ±60 V FETs hold 40.8 V w/ >19 V margin • LED_LIVE: ${st.ledLiveOn ? 'RED (Ext +16V)' : 'OFF'}`;
+    } else if (sim.j2State === 'rev') {
+      dot.style.background = '#ef4444'; dot.style.boxShadow = '0 0 8px #ef4444';
+      txt.textContent = '−16.8 V LIVE REVERSED • D_MIL + Q_REV VETO (BT6a)';
+      sub.textContent = 'D_MIL blocks external 100 nF path; Q_REV vetoes <=−2.5 V ONLY (mechanical keying in Gate 0!)';
+    } else if (sim.j1State === 'unplugged') {
+      dot.style.background = '#94a3b8'; dot.style.boxShadow = 'none';
+      txt.textContent = 'J1 UNPLUGGED • 0.0 V SYSTEM OFF';
+      sub.textContent = 'All rails 0.0 V • LM74700 & Q2 OFF • LED_LIVE: OFF';
+    } else if (st.forwardCharging) {
+      dot.style.background = '#22c55e'; dot.style.boxShadow = '0 0 8px #22c55e';
+      txt.textContent = (sim.smartPlugged ? 'SMART MODE (TOGGLE WDT)' : 'DUMB MODE (MALE PLUG)') + ' • 15.0 V LIVE';
+      sub.textContent = `Q1(ID): ON • Q2: ON • Q_PERM(OV/UV): ON • LED_LIVE: RED (VPOGO = +15.0 V)`;
+    } else if (sim.j2State === 'bat16') {
+      dot.style.background = '#f59e0b'; dot.style.boxShadow = '0 0 8px #f59e0b';
+      txt.textContent = '+16.0 V ROBOT > 15 V BRICK • LM74700 BLOCKS REVERSE CURRENT';
+      sub.textContent = `Q1(ID): OFF (<1 µs) • VPOGO_PLUS = +16.0 V • LED_LIVE: RED (~1.4 mA)`;
+    } else if (sim.smartPlugged && sim.armMode === 'edge') {
+      dot.style.background = '#ef4444'; dot.style.boxShadow = '0 0 8px #ef4444';
+      txt.textContent = '1 EDGE / STUCK HIGH • LOSS-OF-TOGGLE WDT OFF (65–133 ms)';
+      sub.textContent = 'Single edge = 0.27 V (<0.65 V Vth) • Needs 4–11 edges & continuous toggle -> 0.0 V SAFE';
+    } else if (!sim.jumperIn && !sim.smartPlugged) {
+      dot.style.background = '#38bdf8'; dot.style.boxShadow = '0 0 8px #38bdf8';
+      txt.textContent = 'NO PLUG & NO SMART CARD • FAIL-DEAD 0.0 V';
+      sub.textContent = 'Q_BYPASS pulled DOWN (100k) • Q_SMART OFF • Insert Male Plug or Smart Card';
+    } else if (sim.smartPlugged && sim.bellyClosed && sim.armMode === 'low') {
+      dot.style.background = '#38bdf8'; dot.style.boxShadow = '0 0 8px #38bdf8';
+      txt.textContent = 'SMART FAIL-DEAD • 0.0 V SAFE';
+      sub.textContent = 'Waiting for continuous SMART_ARM toggle • Q_TEL_BELLY 1-way active-LOW';
+    } else {
+      dot.style.background = '#94a3b8'; dot.style.boxShadow = 'none';
+      txt.textContent = 'EMPTY DOCK / BELLY OPEN • 0.0 V PADS DEAD';
+      sub.textContent = 'Q_BELLY OFF (38–53 µs sustained cold-break w/ D_MIL; qualify contact I in BT2b)';
+    }
+  }
+
+  // Camera preset buttons
+  const CAMS = {
+    iso:     { yaw: -0.62, pitch: 0.58, zoom: 5.05, panX: 8,  panY: 2  },
+    top:     { yaw:  0.00, pitch: 1.46, zoom: 4.95, panX: 10, panY: 0  },
+    side:    { yaw:  0.00, pitch: 0.08, zoom: 5.20, panX: 8,  panY: 0  },
+    closeup: { yaw: -0.35, pitch: 0.65, zoom: 7.80, panX: 10, panY: 6  }
+  };
+  document.querySelectorAll('[data-cam]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-cam]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const c = CAMS[btn.dataset.cam];
+      cam.targetYaw = c.yaw; cam.targetPitch = c.pitch;
+      cam.targetZoom = c.zoom; cam.targetPanX = c.panX; cam.targetPanY = c.panY;
+      if (btn.dataset.cam !== 'iso') sim.autoOrbit = false;
+      updateUI();
+    });
+  });
+
+  el('btn-orbit').addEventListener('click', () => { sim.autoOrbit = !sim.autoOrbit; updateUI(); });
+  el('btn-box').addEventListener('click', () => { sim.showBox = !sim.showBox; updateUI(); });
+  el('btn-j1').addEventListener('click', () => {
+    sim.conflictMsg = '';
+    const o = ['15v', '24v', 'unplugged'];
+    sim.j1State = o[(o.indexOf(sim.j1State) + 1) % o.length];
+    updateUI();
+  });
+  el('btn-jumper').addEventListener('click', () => {
+    if (!sim.jumperIn && sim.smartPlugged) {
+      sim.conflictMsg = 'UNPLUG SMART CARD FIRST — Cannot Insert JP_DUMB Under Card!';
+    } else {
+      sim.conflictMsg = '';
+      sim.jumperIn = !sim.jumperIn;
+    }
+    updateUI();
+  });
+  el('btn-smart').addEventListener('click', () => {
+    if (!sim.smartPlugged && sim.jumperIn) {
+      sim.conflictMsg = 'REMOVE JP_DUMB PLUG FIRST — Physically Mutually Exclusive!';
+    } else {
+      sim.conflictMsg = '';
+      sim.smartPlugged = !sim.smartPlugged;
+      if (!sim.smartPlugged) sim.armMode = 'low';
+    }
+    updateUI();
+  });
+  el('btn-belly').addEventListener('click', () => { sim.conflictMsg = ''; sim.bellyClosed = !sim.bellyClosed; updateUI(); });
+  el('btn-arm').addEventListener('click', () => {
+    if (!sim.smartPlugged) return;
+    sim.conflictMsg = '';
+    const o = ['low', 'toggle', 'edge'];
+    sim.armMode = o[(o.indexOf(sim.armMode) + 1) % o.length];
+    updateUI();
+  });
+  el('btn-j2').addEventListener('click', () => {
+    sim.conflictMsg = '';
+    const o = ['load', 'bat16', 'rev'];
+    sim.j2State = o[(o.indexOf(sim.j2State) + 1) % o.length];
+    updateUI();
+  });
+  el('rng-explode').addEventListener('input', e => {
+    sim.explode = Number(e.target.value) / 100;
+    el('exp-val').textContent = e.target.value + '%';
+  });
+
+  // Component Directory Chips
+  const tierColors = { basic: '#4ade80', pref: '#38bdf8', ext: '#fbbf24', user: '#c4b5fd' };
+  const chipsEl = el('comp-chips');
+  function updateChips() {
+    document.querySelectorAll('.comp-chip').forEach(c => c.classList.toggle('selected', c.dataset.id === sim.selectedId));
+  }
+  Object.entries(COMP_INFO).forEach(([id, info]) => {
+    const b = document.createElement('button');
+    b.className = 'comp-chip' + (id === sim.selectedId ? ' selected' : '');
+    b.dataset.id = id;
+    b.innerHTML = `<span class="chip-dot" style="background:${tierColors[info.tier]}"></span><span>${info.ref}</span>`;
+    b.addEventListener('click', () => {
+      sim.selectedId = id;
+      updateInspector(id);
+      updateChips();
+    });
+    chipsEl.appendChild(b);
+  });
+
+  updateInspector(sim.selectedId);
+  updateUI();
+  drawFrame();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# systemd --user unit for the live physical verification worker.
+# Install: copy to ~/.config/systemd/user/, adjust the checkout path below if yours is not ~/beni-lab, then
+# `systemctl --user daemon-reload && systemctl --user enable --now beni-live-verifier`.
+[Unit]
+Description=Beni Live Physical Verification Worker (Interrupt-Resilient & Kid-Safe)
+After=network-online.target beni-droid.service
+Wants=beni-droid.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/beni-lab/beni-droid
+EnvironmentFile=-%h/.config/beni-live-verifier.env
+ExecStart=%h/beni-lab/beni-droid/.venv/bin/python %h/beni-lab/beni-droid/scripts/live_physical_verifier.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

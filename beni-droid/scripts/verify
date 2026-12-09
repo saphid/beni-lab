@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Fast offline gate: lint + motor-axis ratchet + full test suite. Exits non-zero on any failure.
+# Tests run under OS-enforced loopback-only networking with a throwaway HOME and scrubbed env
+# (scripts/lib/offline-run; fails closed if no sandbox), plus the in-process guard in tests/conftest.py.
+# Extra args go to pytest (e.g. scripts/verify -k nav -x).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+start=$(date +%s)
+[ -x .venv/bin/python ] || { echo "verify: no .venv — run scripts/bootstrap first" >&2; exit 2; }
+echo "== ruff"
+.venv/bin/ruff check src tests scripts
+echo "== single motor writer (motion_core.py only)"
+.venv/bin/python scripts/check_axes_writers.py
+echo "== no firmware follow (follow runs as leased MotionCore targets)"
+.venv/bin/python scripts/check_no_firmware_follow.py
+echo "== pytest"
+scripts/lib/offline-run .venv/bin/python -m pytest -q -p no:cacheprovider "$@"
+echo "verify: OK in $(( $(date +%s) - start ))s"

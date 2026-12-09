@@ -1,0 +1,6 @@
+Comment,Designator,Footprint,MPN,LCSC Part #,Qty,Notes
+DC-005-5A-2.0 (5A/24V),J1,BarrelJack_DC005_5A_XKB,DC-005-5A-2.0,C381116,1,THT: JLC through-hole assembly (bom/cpl_jlcpcb_full.csv) or hand-solder; GND pins have relief spokes
+AMASS XT30PW-M30.G.Y,J2,XT30PW-M30,XT30PW-M30.G.Y,C431092,1,THT: JLC through-hole assembly (bom/cpl_jlcpcb_full.csv) or hand-solder; GND pins have relief spokes
+JST S5B-XH-A(LF)(SN) 5P,J3,JST-XH-5P-RA,S5B-XH-A(LF)(SN),C263757,1,THT: JLC through-hole assembly (bom/cpl_jlcpcb_full.csv) or hand-solder; GND pins have relief spokes
+PM254-1-07-Z-8.5 (1x7F),J_EXP_A,HDR_1x7_2.54,PM254-1-07-Z-8.5,C2897370,1,THT: JLC through-hole assembly (bom/cpl_jlcpcb_full.csv) or hand-solder; GND pins have relief spokes
+2.54mm 1x5 female 8.5mm,J_EXP_B,HDR_1x5_2.54,2.54-1*5PFemale,C50950,1,THT: JLC through-hole assembly (bom/cpl_jlcpcb_full.csv) or hand-solder; GND pins have relief spokes

@@ -1,0 +1,129 @@
+{
+  "schema": "beni-household/1",
+  "example": true,
+  "_comment": "FICTIONAL example roster for the simulator, offline dev and tests. Copy it to <data dir>/household.json (or point BENI_HOUSEHOLD_FILE at your copy), describe your own household and delete the \"example\": true line; the live robot refuses to start on any roster marked as the example.",
+  "extra_wake_words": [
+    "beanie"
+  ],
+  "members": [
+    {
+      "person_id": "sam",
+      "display_name": "Sam",
+      "full_name": "Sam Example",
+      "role": "owner",
+      "family_group": "owner",
+      "age_group": "adult",
+      "gender": "male",
+      "height_m": 1.75,
+      "reference_height_m": 1.74,
+      "preferred_speed": "standard",
+      "aliases": [
+        "sam",
+        "sammy",
+        "dad",
+        "daddy"
+      ],
+      "affinity": 0.9,
+      "stunt_policy": "full",
+      "notes": "Owner; enjoys droid sass and full tricks.",
+      "description": "Adult owner"
+    },
+    {
+      "person_id": "rose",
+      "display_name": "Rose",
+      "full_name": "Rose Example",
+      "role": "family_adult",
+      "family_group": "adults",
+      "age_group": "adult",
+      "gender": "female",
+      "height_m": 1.7,
+      "preferred_speed": "standard",
+      "aliases": [
+        "rose",
+        "rosie",
+        "mum",
+        "mom",
+        "mummy",
+        "mommy"
+      ],
+      "affinity": 0.9,
+      "stunt_policy": "full",
+      "notes": "Adult; full family access.",
+      "description": "Adult family member"
+    },
+    {
+      "person_id": "pat",
+      "display_name": "Pat",
+      "full_name": "Pat Example",
+      "role": "family_adult",
+      "family_group": "adults",
+      "age_group": "adult",
+      "gender": "female",
+      "height_m": 1.58,
+      "reference_height_m": 1.57,
+      "preferred_speed": "standard",
+      "aliases": [
+        "pat",
+        "patty",
+        "nanna",
+        "grandma"
+      ],
+      "affinity": 0.8,
+      "stunt_policy": "full",
+      "notes": "Grandparent; full family access.",
+      "description": "Older adult (grandparent)"
+    },
+    {
+      "person_id": "kit",
+      "display_name": "Kit",
+      "full_name": "Kit Example",
+      "role": "family_child",
+      "family_group": "children",
+      "age_group": "child",
+      "gender": "female",
+      "height_m": 1.2,
+      "reference_height_m": 1.18,
+      "preferred_speed": "soft",
+      "aliases": [
+        "kit",
+        "kitt",
+        "kitty",
+        "kitster"
+      ],
+      "affinity": 0.85,
+      "stunt_policy": "safe_clearance",
+      "notes": "Child; playful, kid-safe interaction.",
+      "description": "Child"
+    },
+    {
+      "person_id": "milo",
+      "display_name": "Milo",
+      "full_name": "Milo Example",
+      "role": "family_child",
+      "family_group": "children",
+      "age_group": "child",
+      "gender": "male",
+      "height_m": 1.02,
+      "reference_height_m": 1.0,
+      "preferred_speed": "soft",
+      "aliases": [
+        "milo",
+        "mylo",
+        "miles"
+      ],
+      "affinity": 0.8,
+      "stunt_policy": "safe_clearance",
+      "notes": "Younger child; gentle soft speed and extra clearance.",
+      "description": "Younger child"
+    }
+  ],
+  "child_voice_tiebreak": {
+    "person_ids": [
+      "kit",
+      "milo"
+    ],
+    "max_score_gap": 0.08,
+    "rolloff_split_hz": 3000.0,
+    "bright_person_id": "milo"
+  }
+}

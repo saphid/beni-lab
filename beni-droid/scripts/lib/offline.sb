@@ -1,0 +1,15 @@
+(version 1)
+; scripts/lib/offline-run sandbox (macOS sandbox-exec). Params: REPO, SBHOME (real paths).
+(allow default)
+
+; Network: outbound only to loopback and local sockets; no DNS. (SBPL can't tell a 0.0.0.0 bind from a
+; loopback bind, so "listen on loopback only" is enforced by scripts/lib/pysite/sitecustomize.py.)
+(deny network-outbound)
+(allow network-outbound (remote ip "localhost:*"))
+(allow network-outbound (remote unix-socket))
+(deny network-outbound (remote unix-socket (path-literal "/private/var/run/mDNSResponder")))
+
+; Files: writes only inside the repo checkout and the throwaway HOME (which holds TMPDIR).
+(deny file-write*)
+(allow file-write* (subpath (param "REPO")) (subpath (param "SBHOME")))
+(allow file-write* (subpath "/dev") (literal "/private/var/run/syslog"))

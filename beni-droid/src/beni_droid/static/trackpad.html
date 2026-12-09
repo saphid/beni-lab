@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BENI TRACKPAD PILOT · Ultra-Responsive Mac Drive Studio</title>
+  <style>
+    :root {
+      --bg: #050912;
+      --panel: #0c1426;
+      --panel-2: #121e38;
+      --border: #203255;
+      --text: #eef4ff;
+      --muted: #8aa0c8;
+      --cyan: #22d3ee;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --violet: #a78bfa;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100%;
+      background: radial-gradient(circle at 20% 0%, #102042 0%, var(--bg) 58%);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      overscroll-behavior: none;
+    }
+    .shell {
+      max-width: 1460px; margin: 0 auto; padding: 12px 14px 18px;
+      display: flex; flex-direction: column; gap: 11px;
+    }
+    /* Top Header */
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      background: rgba(12, 20, 38, 0.92); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 10px 14px; backdrop-filter: blur(12px);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .dot {
+      width: 13px; height: 13px; border-radius: 50%;
+      background: var(--emerald); box-shadow: 0 0 12px var(--emerald); flex-shrink: 0;
+    }
+    .dot.warn { background: var(--amber); box-shadow: 0 0 12px var(--amber); }
+    .dot.off { background: var(--red); box-shadow: 0 0 10px var(--red); }
+    .brand h1 { margin: 0; font-size: 1.02rem; letter-spacing: 0.09em; font-weight: 800; }
+    .sub { font-size: 0.77rem; color: var(--muted); }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+
+    .btn {
+      appearance: none; border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      border-radius: 10px; padding: 7px 12px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+      text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      user-select: none; -webkit-user-select: none; transition: background 0.12s, border-color 0.12s, transform 0.08s;
+    }
+    .btn:hover { background: #1a2c4f; border-color: #3b5992; }
+    .btn:active { transform: scale(0.97); }
+    .btn-cyan { background: #0c4a6e; border-color: var(--cyan); color: #e0f2fe; }
+    .btn-emerald { background: #064e3b; border-color: var(--emerald); color: #d1fae5; }
+    .btn-amber { background: #452707; border-color: var(--amber); color: #fef3c7; }
+    .btn-danger { background: #7f1d1d; border-color: var(--red); color: #fee2e2; font-weight: 800; }
+    .btn-violet { background: #2e1065; border-color: var(--violet); color: #ede9fe; }
+    .btn-pill { border-radius: 999px; padding: 5px 11px; font-size: 0.77rem; }
+    .btn-pill.active { background: #0c4a6e; border-color: var(--cyan); color: #e0f2fe; box-shadow: 0 0 12px rgba(34,211,238,0.22); }
+    .btn-pill.on { background: #064e3b; border-color: var(--emerald); color: #a7f3d0; }
+
+    /* Telemetry Strip */
+    .metrics {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 8px;
+    }
+    .metric {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 11px;
+      padding: 7px 10px; display: flex; flex-direction: column; gap: 2px;
+    }
+    .metric span { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+    .metric strong { font-size: 0.90rem; font-variant-numeric: tabular-nums; }
+
+    /* Posture Callout Banner */
+    .banner {
+      display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      background: linear-gradient(90deg, rgba(120, 53, 15, 0.55), rgba(69, 26, 3, 0.7));
+      border: 1px solid var(--amber); border-radius: 12px; padding: 9px 14px; font-size: 0.86rem;
+    }
+    .banner.show { display: flex; }
+
+    /* Mode Selector Bar */
+    .mode-bar {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+    }
+    @media (max-width: 860px) { .mode-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .mode-card {
+      text-align: left; background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; cursor: pointer; color: var(--text); display: flex; flex-direction: column; gap: 3px;
+      transition: border-color 0.14s, background 0.14s, box-shadow 0.14s;
+    }
+    .mode-card:hover { border-color: #3a5a96; background: #101b33; }
+    .mode-card.active {
+      border-color: var(--cyan); background: linear-gradient(160deg, rgba(14, 116, 144, 0.30), rgba(12, 20, 38, 0.95));
+      box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.35), 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+    .mode-card.glass-live {
+      border-color: var(--emerald); background: linear-gradient(160deg, rgba(6, 95, 70, 0.35), rgba(12, 20, 38, 0.95));
+    }
+    .mode-title { display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 0.86rem; }
+    .mode-desc { font-size: 0.74rem; color: var(--muted); line-height: 1.3; }
+    .kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.68rem;
+      padding: 1px 6px; border-radius: 5px; background: #070d1b; border: 1px solid #2b4069; color: #93c5fd;
+    }
+
+    /* Main Split Stage */
+    .stage {
+      display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 12px; align-items: stretch;
+    }
+    @media (max-width: 980px) { .stage { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0;
+    }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .card-head h2 { margin: 0; font-size: 0.92rem; letter-spacing: 0.03em; display: flex; align-items: center; gap: 7px; }
+    .pill {
+      font-size: 0.71rem; padding: 3px 9px; border-radius: 999px; font-weight: 700;
+      background: #0d2238; border: 1px solid #23507a; color: #7dd3fc;
+    }
+    .pill.emerald { background: #064e3b; border-color: var(--emerald); color: #a7f3d0; }
+    .pill.amber { background: #452807; border-color: var(--amber); color: #fde68a; }
+    .pill.red { background: #5a1313; border-color: var(--red); color: #fecaca; }
+    .pill.violet { background: #2e1065; border-color: var(--violet); color: #ddd6fe; }
+
+    /* FPV Viewport */
+    .fpv-wrap {
+      position: relative; width: 100%; aspect-ratio: 4 / 3; background: #03060c;
+      border-radius: 12px; border: 1px solid #1e3154; overflow: hidden; cursor: crosshair;
+      touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+    .fpv-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+    .fpv-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .fpv-hud-top {
+      position: absolute; top: 8px; left: 8px; right: 8px;
+      display: flex; justify-content: space-between; align-items: center; pointer-events: none; gap: 6px;
+    }
+    .hud-tag {
+      background: rgba(5, 9, 18, 0.72); border: 1px solid rgba(56, 189, 248, 0.35);
+      backdrop-filter: blur(6px); border-radius: 8px; padding: 3px 8px;
+      font-size: 0.72rem; font-weight: 700; font-variant-numeric: tabular-nums; color: #e0f2fe;
+    }
+
+    /* Giant Trackpad Arena */
+    .arena-wrap {
+      position: relative; width: 100%; flex: 1; min-height: 380px;
+      background: radial-gradient(circle at 50% 50%, #0d1a33 0%, #060b16 74%);
+      border-radius: 14px; border: 1.5px solid #263f6d; overflow: hidden;
+      touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
+      transition: border-color 0.14s, box-shadow 0.14s;
+    }
+    .arena-wrap.engaged {
+      border-color: var(--cyan); cursor: grabbing;
+      box-shadow: inset 0 0 42px rgba(34, 211, 238, 0.12), 0 0 22px rgba(34, 211, 238, 0.16);
+    }
+    .arena-wrap.locked {
+      border-color: var(--emerald);
+      box-shadow: inset 0 0 48px rgba(16, 185, 129, 0.14), 0 0 24px rgba(16, 185, 129, 0.18);
+    }
+    .arena-wrap.blocked {
+      border-color: var(--amber);
+      box-shadow: inset 0 0 42px rgba(245, 158, 11, 0.18);
+    }
+    .arena-wrap canvas { width: 100%; height: 100%; display: block; }
+    .arena-overlay {
+      position: absolute; left: 10px; right: 10px; bottom: 10px;
+      display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; gap: 8px;
+    }
+    .arena-hint {
+      background: rgba(5, 9, 18, 0.78); border: 1px solid #22355a; border-radius: 9px;
+      padding: 5px 10px; font-size: 0.74rem; color: #cbd5e1; max-width: 72%;
+    }
+    .vec-readout {
+      background: rgba(5, 9, 18, 0.82); border: 1px solid #22355a; border-radius: 9px;
+      padding: 5px 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.74rem; color: var(--cyan); text-align: right; font-variant-numeric: tabular-nums;
+    }
+
+    /* Sliders & Controls */
+    .ctrl-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px;
+    }
+    .slider-box {
+      background: #080f1f; border: 1px solid #1b2c4c; border-radius: 11px; padding: 8px 10px;
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    .slider-top { display: flex; justify-content: space-between; font-size: 0.76rem; color: var(--muted); }
+    .slider-top strong { color: var(--text); font-variant-numeric: tabular-nums; }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; margin: 0; }
+
+    /* Modal for Native Mac Glass One-Liner */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(3, 6, 14, 0.76); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; z-index: 90; padding: 16px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: min(680px, 100%); background: var(--panel); border: 1px solid #35548c; border-radius: 16px;
+      padding: 18px; display: flex; flex-direction: column; gap: 12px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+    }
+    .codebox {
+      background: #040812; border: 1px solid #22355a; border-radius: 10px; padding: 11px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem;
+      color: #a7f3d0; word-break: break-all; line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="dot off" id="connDot"></div>
+        <div>
+          <h1>BENI TRACKPAD PILOT</h1>
+          <div class="sub" id="connSub">Connecting to 50 Hz Trackpad Hub...</div>
+        </div>
+      </div>
+      <div class="row">
+        <a class="btn" href="/floorplan">🗺️ 3D Floorplan</a>
+        <a class="btn" href="/live">👁️ Live Inspector</a>
+        <a class="btn" href="/">🎛️ Voice Studio</a>
+        <button class="btn btn-emerald" id="btnLock">🔒 Pointer Lock <span class="kbd">L</span></button>
+        <button class="btn btn-amber" id="btnStop">⏹ STOP <span class="kbd">Space</span></button>
+        <button class="btn btn-danger" id="btnEstop">🛑 E-STOP <span class="kbd">Esc</span></button>
+      </div>
+    </header>
+
+    <div class="banner" id="foldedBanner">
+      <div>⚠️ <strong>Beni is currently FOLDED (sitting)</strong> — stand Beni up before driving so the balance wheels engage.</div>
+      <button class="btn btn-emerald" id="btnBannerStand">🐕 Stand Beni Up Now</button>
+    </div>
+
+    <section class="metrics">
+      <div class="metric"><span>Posture</span><strong id="mPosture">—</strong></div>
+      <div class="metric"><span>Battery</span><strong id="mBattery">—</strong></div>
+      <div class="metric"><span>WS RTT / Robot</span><strong id="mRtt">—</strong></div>
+      <div class="metric"><span>Drive Rate</span><strong id="mHz">0 Hz</strong></div>
+      <div class="metric"><span>FPV Camera</span><strong id="mFps">—</strong></div>
+      <div class="metric"><span>Front Guard</span><strong id="mGuard">Clear</strong></div>
+      <div class="metric"><span>Speed / Turn</span><strong id="mVec">0.00 · 0.00</strong></div>
+    </section>
+
+    <!-- Four Trackpad Control Modes -->
+    <section class="mode-bar">
+      <button class="mode-card active" data-mode="tether">
+        <div class="mode-title"><span>🎯 Elastic Tether</span><span class="kbd">1</span></div>
+        <div class="mode-desc">Click-drag anywhere OR press <b>L</b> for 1-finger zero-click hover. Elastic anchor-follow means instant reversals.</div>
+      </button>
+      <button class="mode-card" data-mode="flow">
+        <div class="mode-title"><span>⚡ Finger Flow</span><span class="kbd">2</span></div>
+        <div class="mode-desc">1-to-1 finger velocity → robot velocity (120 Hz + 1-Euro filter). Glide faster = go faster. Stop finger = instant stop.</div>
+      </button>
+      <button class="mode-card" data-mode="glide">
+        <div class="mode-title"><span>✌️ Two-Finger Glide</span><span class="kbd">3</span></div>
+        <div class="mode-desc">Zero-click Mac trackpad 2-finger drag with macOS inertia killer + 2-finger pinch for body height.</div>
+      </button>
+      <button class="mode-card" id="modeGlassCard" data-mode="mac_glass_info">
+        <div class="mode-title"><span id="glassTitle">🍎 Mac Glass 120 Hz</span><span class="pill" id="glassPill">Setup</span></div>
+        <div class="mode-desc">Raw capacitive Apple Multitouch daemon: zero click, 0 ms finger-lift brake, 2-finger height/pitch, 3-finger jump.</div>
+      </button>
+    </section>
+
+    <!-- Main Split Stage: Live FPV + Trackpad Arena -->
+    <main class="stage">
+      <!-- Left: Live FPV with AR Projected Path Ribbon -->
+      <section class="card">
+        <div class="card-head">
+          <h2>👁️ Live FPV + Predicted Path</h2>
+          <div class="row">
+            <span class="pill emerald" id="arGuardPill">Front Clear</span>
+            <button class="btn btn-pill" id="btnFpvDragToggle" title="Allow click-dragging right on the FPV video too">🖱️ Drag on FPV: ON</button>
+          </div>
+        </div>
+        <div class="fpv-wrap" id="fpvWrap">
+          <img id="fpvImg" src="/api/video.mjpg" alt="Beni FPV Stream" />
+          <canvas id="fpvCanvas"></canvas>
+          <div class="fpv-hud-top">
+            <span class="hud-tag" id="hudModeTag">MODE: ELASTIC TETHER</span>
+            <span class="hud-tag" id="hudStatusTag">IDLE</span>
+          </div>
+        </div>
+
+        <!-- Quick Posture, Gear & Stunts -->
+        <div class="row" style="justify-content:space-between">
+          <div class="row">
+            <button class="btn btn-pill" data-gear="soft">🐢 Soft</button>
+            <button class="btn btn-pill active" data-gear="standard">⚡ Standard</button>
+            <button class="btn btn-pill" data-gear="sport">🚀 Sport</button>
+          </div>
+          <div class="row">
+            <button class="btn btn-emerald" data-act="stand">🐕 Stand</button>
+            <button class="btn" data-act="sit">🛌 Sit</button>
+            <button class="btn btn-cyan" data-act="jump">⬆️ Jump</button>
+            <button class="btn" data-act="turn_around">🔄 180°</button>
+            <button class="btn btn-violet" data-act="flip" data-dir="back">🤸 Flip</button>
+            <button class="btn" data-act="calibrate_yaw" title="Verify left/right steering direction">🧭 Cal Yaw</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Giant Interactive Trackpad Arena -->
+      <section class="card">
+        <div class="card-head">
+          <h2>🖱️ Trackpad Drive Arena</h2>
+          <div class="row">
+            <button class="btn btn-pill on" id="btnSpringMode" title="In Pointer Lock: Spring Brake returns to 0 when finger pauses; Cruise Hold keeps rolling">🧲 Spring Brake</button>
+            <button class="btn btn-pill active" data-smap="curvature">Curvature</button>
+            <button class="btn btn-pill" data-smap="agile">Agile</button>
+            <button class="btn btn-pill" data-smap="tank">Tank</button>
+          </div>
+        </div>
+
+        <div class="arena-wrap" id="arenaWrap">
+          <canvas id="arenaCanvas"></canvas>
+          <div class="arena-overlay">
+            <div class="arena-hint" id="arenaHint">
+              Click &amp; drag anywhere here (or press <b>L</b> for zero-click 1-finger Pointer Lock). Release = instant stop. Hold <b>Shift</b> for Turbo.
+            </div>
+            <div class="vec-readout" id="vecReadout">
+              LY +0.00 · RX +0.00<br />ROLL +0.0° · H 52%
+            </div>
+          </div>
+        </div>
+
+        <!-- Assist Toggles -->
+        <div class="row">
+          <button class="btn btn-pill on" data-toggle="rug_assist" title="Minimum torque floor + 95ms breakaway pulse for thick living room rugs">🧶 Rug Assist: ON</button>
+          <button class="btn btn-pill on" data-toggle="auto_bank" title="Lean body naturally into turns">🏍️ Auto-Bank: ON</button>
+          <button class="btn btn-pill on" data-toggle="carpet_reverse_lift" title="Auto-lift body height when reversing over rug lips">⬆️ Rev Lift: ON</button>
+          <button class="btn btn-pill on" data-toggle="obstacle_guard" title="Brake forward motion if front barrier detected; turning & reversing always work">🛡️ Front Brake: ON</button>
+          <button class="btn btn-pill" data-toggle="car_reverse_steer" title="Invert left/right steering when reversing like a car">🚗 Car Rev: OFF</button>
+          <button class="btn btn-pill on" id="btnNaturalScroll" title="Flip 2-finger scroll forward/reverse orientation">✌️ Natural Scroll: ON</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Fine Tuning Sliders -->
+    <section class="card">
+      <div class="ctrl-grid">
+        <div class="slider-box">
+          <div class="slider-top"><span>Max Speed (LY)</span><strong id="valMaxSpeed">85%</strong></div>
+          <input type="range" id="slMaxSpeed" min="25" max="100" step="1" value="85" />
+        </div>
+        <div class="slider-box">
+          <div class="slider-top"><span>Max Turn (RX)</span><strong id="valMaxTurn">90%</strong></div>
+          <input type="range" id="slMaxTurn" min="25" max="100" step="1" value="90" />
+        </div>
+        <div class="slider-box">
+          <div class="slider-top"><span>Expo Curve (Fine Center)</span><strong id="valExpo">42%</strong></div>
+          <input type="range" id="slExpo" min="0" max="90" step="2" value="42" />
+        </div>
+        <div class="slider-box">
+          <div class="slider-top"><span>Trackpad Sensitivity</span><strong id="valSens">1.00×</strong></div>
+          <input type="range" id="slSens" min="40" max="220" step="5" value="100" />
+        </div>
+        <div class="slider-box">
+          <div class="slider-top"><span>Body Height</span><strong id="valHeight">52%</strong></div>
+          <input type="range" id="slHeight" min="8" max="96" step="1" value="52" />
+        </div>
+        <div class="slider-box">
+          <div class="slider-top"><span>Camera Pitch (RY)</span><strong id="valPitch">0%</strong></div>
+          <input type="range" id="slPitch" min="-100" max="100" step="2" value="0" />
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Native Mac Glass Companion Modal -->
+  <div class="modal-bg" id="glassModal">
+    <div class="modal">
+      <div class="card-head">
+        <h2>🍎 Native Mac Capacitive Glass Mode (120 Hz Raw Multitouch)</h2>
+        <button class="btn btn-pill" id="btnCloseModal">✕ Close</button>
+      </div>
+      <div class="sub" style="font-size:0.84rem; line-height:1.45">
+        Runs directly on your MacBook Air or MacBook Pro using Apple's built-in <code>MultitouchSupport.framework</code> — <b>zero pip installs</b>, <b>zero clicking</b>, and <b>0 ms hardware finger-lift stop</b>. Keep this browser window open to watch live 60 fps FPV + your physical finger blobs mirrored in real time!
+      </div>
+      <div class="codebox" id="macCmdBox"></div>
+      <div class="row" style="justify-content:space-between">
+        <div class="sub">1 finger = Drive &amp; Steer · 2 fingers = Pitch &amp; Height · 3-finger tap = Jump · Space = Arm/Pause</div>
+        <button class="btn btn-emerald" id="btnCopyMacCmd">📋 Copy One-Liner</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+
+      // ------------------------------------------------------------------
+      // 1-Euro Adaptive Low-Pass Filter (rock-solid at low speed, <12ms lag on flicks)
+      // ------------------------------------------------------------------
+      class OneEuroFilter {
+        constructor(minCutoff = 3.0, beta = 0.08, dCutoff = 1.0) {
+          this.minCutoff = minCutoff;
+          this.beta = beta;
+          this.dCutoff = dCutoff;
+          this.xPrev = 0;
+          this.dxPrev = 0;
+          this.tPrev = null;
+        }
+        reset(val = 0) {
+          this.xPrev = val;
+          this.dxPrev = 0;
+          this.tPrev = null;
+        }
+        alpha(cutoff, dt) {
+          const tau = 1.0 / (2 * Math.PI * cutoff);
+          return 1.0 / (1.0 + tau / Math.max(dt, 1e-4));
+        }
+        filter(x, tSec) {
+          if (this.tPrev === null) {
+            this.tPrev = tSec;
+            this.xPrev = x;
+            this.dxPrev = 0;
+            return x;
+          }
+          const dt = Math.max(1e-4, tSec - this.tPrev);
+          this.tPrev = tSec;
+          const dx = (x - this.xPrev) / dt;
+          const aD = this.alpha(this.dCutoff, dt);
+          const dxHat = aD * dx + (1 - aD) * this.dxPrev;
+          const cutoff = this.minCutoff + this.beta * Math.abs(dxHat);
+          const a = this.alpha(cutoff, dt);
+          const xHat = a * x + (1 - a) * this.xPrev;
+          this.xPrev = xHat;
+          this.dxPrev = dxHat;
+          return xHat;
+        }
+      }
+
+      // ------------------------------------------------------------------
+      // State & Preferences
+      // ------------------------------------------------------------------
+      const PREF_KEY = "beni_trackpad_prefs_v1";
+      const loadPrefs = () => {
+        try { return JSON.parse(localStorage.getItem(PREF_KEY) || "{}"); } catch { return {}; }
+      };
+      const prefs = {
+        mode: "tether",           // "tether" | "flow" | "glide"
+        springReturn: true,       // Pointer-Lock auto-brake when finger pauses
+        naturalScroll: true,      // Mac two-finger push up = forward
+        fpvDrag: true,            // Allow dragging directly over FPV viewport
+        sensitivity: 1.0,
+        ...loadPrefs(),
+      };
+      const savePrefs = () => {
+        try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch {}
+      };
+
+      let ws = null;
+      let wsConnected = false;
+      let wsRttMs = null;
+      let serverConfig = {
+        deadzone: 0.06,
+        expo: 0.42,
+        max_speed: 0.85,
+        max_turn: 0.90,
+        steering_map: "curvature",
+        car_reverse_steer: false,
+        rug_assist: true,
+        auto_bank: true,
+        carpet_reverse_lift: true,
+        obstacle_guard: true,
+        base_height: 16 / 31,
+      };
+      let telemetry = {};
+      let visualClearance = {};
+      let macGlassLive = false;
+      let mirrorFingers = [];
+      let mirrorSource = "idle";
+      let serverHz = 0;
+      let lastShaped = { ly: 0, rx: 0, ry: 0, roll: 0, height: 16 / 31, active: false, obstacle_clamped: false, reverse_lifted: false };
+
+      // Live Input State
+      const input = {
+        x: 0,               // normalized [-1, 1] right/left
+        y: 0,               // normalized [-1, 1] forward/reverse
+        ry: 0,              // camera pitch [-1, 1]
+        height: 16 / 31,
+        turbo: false,       // Shift or Force Touch
+        dragging: false,
+        pointerId: null,
+        pointerLocked: false,
+        anchorX: 0,         // canvas pixel coords for visual tether
+        anchorY: 0,
+        puckX: 0,           // offset in pixels from anchor
+        puckY: 0,
+        lastMoveTs: 0,
+        keys: new Set(),
+      };
+
+      // Flow mode (velocity direct drive) state
+      const flowFilterX = new OneEuroFilter(3.2, 0.09);
+      const flowFilterY = new OneEuroFilter(3.2, 0.09);
+      let flowVelX = 0;
+      let flowVelY = 0;
+      let lastFlowEventTs = 0;
+
+      // Two-Finger Glide + macOS Momentum Killer state
+      let wheelX = 0;
+      let wheelY = 0;
+      let lastWheelTs = 0;
+      let prevWheelMag = 0;
+      let prevWheelDx = 0;
+      let prevWheelDy = 0;
+      let inertiaStreak = 0;
+      let inertiaKilled = false;
+
+      // Send loop tracking
+      let lastSentTs = 0;
+      let wasSendingActive = false;
+      let escArmedTs = 0;
+
+      const BASE_TETHER_R = 135;
+      const tetherRadius = () => BASE_TETHER_R / Math.max(0.4, prefs.sensitivity);
+
+      // ------------------------------------------------------------------
+      // WebSocket Connection (Dedicated 50 Hz /ws/trackpad)
+      // ------------------------------------------------------------------
+      function wsUrl() {
+        const proto = location.protocol === "https:" ? "wss:" : "ws:";
+        const tok = new URLSearchParams(location.search).get("token") || "";
+        const tokParam = tok ? `&token=${encodeURIComponent(tok)}` : "";
+        return `${proto}//${location.host}/ws/trackpad?role=browser${tokParam}`;
+      }
+
+      function connectWs() {
+        ws = new WebSocket(wsUrl());
+        ws.onopen = () => {
+          wsConnected = true;
+          $("connDot").className = "dot";
+          $("connSub").textContent = "50 Hz Trackpad Hub connected";
+        };
+        ws.onclose = () => {
+          wsConnected = false;
+          $("connDot").className = "dot off";
+          $("connSub").textContent = "Reconnecting to Trackpad Hub...";
+          setTimeout(connectWs, 1200);
+        };
+        ws.onerror = () => {};
+        ws.onmessage = (ev) => {
+          let m;
+          try { m = JSON.parse(ev.data); } catch { return; }
+          if (m.t === "hello") {
+            if (m.config) applyServerConfig(m.config);
+            if (m.telemetry) telemetry = m.telemetry;
+            if (m.visual_clearance) visualClearance = m.visual_clearance;
+            if (m.shaped) lastShaped = m.shaped;
+            macGlassLive = !!m.mac_glass;
+            mirrorFingers = m.fingers || [];
+            mirrorSource = m.source || "idle";
+            updateTelemetryUI();
+          } else if (m.t === "ack") {
+            if (typeof m.ts === "number") {
+              const rtt = Math.max(0, performance.now() - m.ts);
+              wsRttMs = wsRttMs === null ? rtt : wsRttMs * 0.72 + rtt * 0.28;
+            }
+            if (m.shaped) lastShaped = m.shaped;
+            if (typeof m.hz === "number") serverHz = m.hz;
+            macGlassLive = !!m.mac_glass;
+            mirrorSource = m.source || mirrorSource;
+            updateVectorUI();
+          } else if (m.t === "mirror") {
+            if (m.shaped) lastShaped = m.shaped;
+            if (typeof m.hz === "number") serverHz = m.hz;
+            macGlassLive = !!m.mac_glass;
+            mirrorFingers = m.fingers || [];
+            mirrorSource = m.source || "idle";
+            if (!input.dragging && !input.pointerLocked && m.raw) {
+              input.x = m.raw.x || 0;
+              input.y = m.raw.y || 0;
+            }
+            updateVectorUI();
+            updateGlassBadge();
+          } else if (m.t === "tel") {
+            if (m.telemetry) telemetry = m.telemetry;
+            if (m.visual_clearance) visualClearance = m.visual_clearance;
+            macGlassLive = !!m.mac_glass;
+            if (typeof m.hz === "number") serverHz = m.hz;
+            if (m.source) mirrorSource = m.source;
+            updateTelemetryUI();
+          } else if (m.t === "cfg" && m.config) {
+            applyServerConfig(m.config);
+          } else if (m.t === "stopped") {
+            lastShaped = { ...lastShaped, ly: 0, rx: 0, roll: 0, active: false };
+            updateVectorUI();
+          }
+        };
+      }
+
+      function sendJson(obj) {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify(obj));
+        }
+      }
+
+      function sendImmediateStop(estop = false) {
+        input.x = 0;
+        input.y = 0;
+        input.puckX = 0;
+        input.puckY = 0;
+        input.dragging = false;
+        flowVelX = 0;
+        flowVelY = 0;
+        flowFilterX.reset(0);
+        flowFilterY.reset(0);
+        wheelX = 0;
+        wheelY = 0;
+        wasSendingActive = false;
+        const t = estop ? "estop" : "s";
+        sendJson({ t });
+        if (!estop) {
+          setTimeout(() => sendJson({ t: "s" }), 18);
+          setTimeout(() => sendJson({ t: "s" }), 42);
+        }
+        updateVectorUI();
+      }
+
+      function pushConfigPatch(patch) {
+        Object.assign(serverConfig, patch);
+        sendJson({ t: "cfg", config: patch });
+      }
+
+      // ------------------------------------------------------------------
+      // UI Sync Helpers
+      // ------------------------------------------------------------------
+      function applyServerConfig(cfg) {
+        serverConfig = { ...serverConfig, ...cfg };
+        $("slMaxSpeed").value = Math.round(serverConfig.max_speed * 100);
+        $("valMaxSpeed").textContent = `${Math.round(serverConfig.max_speed * 100)}%`;
+        $("slMaxTurn").value = Math.round(serverConfig.max_turn * 100);
+        $("valMaxTurn").textContent = `${Math.round(serverConfig.max_turn * 100)}%`;
+        $("slExpo").value = Math.round(serverConfig.expo * 100);
+        $("valExpo").textContent = `${Math.round(serverConfig.expo * 100)}%`;
+        input.height = serverConfig.base_height ?? (16 / 31);
+        $("slHeight").value = Math.round(input.height * 100);
+        $("valHeight").textContent = `${Math.round(input.height * 100)}%`;
+
+        document.querySelectorAll("[data-smap]").forEach((b) => {
+          b.classList.toggle("active", b.dataset.smap === serverConfig.steering_map);
+        });
+        const toggleLabels = {
+          rug_assist: ["🧶 Rug Assist: ON", "🧶 Rug Assist: OFF"],
+          auto_bank: ["🏍️ Auto-Bank: ON", "🏍️ Auto-Bank: OFF"],
+          carpet_reverse_lift: ["⬆️ Rev Lift: ON", "⬆️ Rev Lift: OFF"],
+          obstacle_guard: ["🛡️ Front Brake: ON", "🛡️ Front Brake: OFF"],
+          car_reverse_steer: ["🚗 Car Rev: ON", "🚗 Car Rev: OFF"],
+        };
+        document.querySelectorAll("[data-toggle]").forEach((b) => {
+          const k = b.dataset.toggle;
+          const on = !!serverConfig[k];
+          b.classList.toggle("on", on);
+          if (toggleLabels[k]) b.textContent = on ? toggleLabels[k][0] : toggleLabels[k][1];
+        });
+      }
+
+      function updateGlassBadge() {
+        const card = $("modeGlassCard");
+        const pill = $("glassPill");
+        card.classList.toggle("glass-live", macGlassLive);
+        pill.className = macGlassLive ? "pill emerald" : "pill";
+        pill.textContent = macGlassLive ? "LIVE" : "Setup";
+      }
+
+      function updateTelemetryUI() {
+        const connected = !!telemetry.connected;
+        const posture = telemetry.posture || (connected ? "UNKNOWN" : "OFFLINE");
+        $("mPosture").textContent = posture;
+        $("mBattery").textContent = telemetry.battery_soc != null ? `${telemetry.battery_soc}%${telemetry.charging ? " ⚡" : ""}` : "—";
+        const robRtt = telemetry.rtt_ms != null ? `${Number(telemetry.rtt_ms).toFixed(1)} ms` : "—";
+        const wsStr = wsRttMs != null ? `${wsRttMs.toFixed(1)} ms` : "—";
+        $("mRtt").textContent = `${wsStr} / ${robRtt}`;
+        $("mHz").textContent = `${serverHz.toFixed(0)} Hz`;
+        $("mFps").textContent = telemetry.video_fps != null ? `${Number(telemetry.video_fps).toFixed(0)} fps` : "—";
+
+        const blocked = !!visualClearance.blocked_front || (telemetry.obstacle_cm > 0 && telemetry.obstacle_cm < 38);
+        const guardText = blocked
+          ? (telemetry.obstacle_cm > 0 ? `Blocked ${telemetry.obstacle_cm}cm` : (visualClearance.reason || "Front Barrier"))
+          : (telemetry.obstacle_cm > 0 ? `Clear (${telemetry.obstacle_cm}cm)` : "Clear");
+        $("mGuard").textContent = guardText;
+        const gPill = $("arGuardPill");
+        gPill.textContent = blocked ? `⚠️ ${guardText}` : `✓ ${guardText}`;
+        gPill.className = blocked ? "pill amber" : "pill emerald";
+
+        const folded = connected && posture === "FOLDED";
+        $("foldedBanner").classList.toggle("show", folded);
+        if (wsConnected) {
+          $("connDot").className = connected ? (folded ? "dot warn" : "dot") : "dot warn";
+          $("connSub").textContent = connected
+            ? `${telemetry.physical ? "Physical Beni" : "Simulator"} · ${telemetry.mode || ""} · ${telemetry.host || ""}`
+            : "Hub online · Waiting for Beni robot link";
+        }
+        updateGlassBadge();
+      }
+
+      function updateVectorUI() {
+        const ly = lastShaped.ly || 0;
+        const rx = lastShaped.rx || 0;
+        const rollDeg = Math.round((lastShaped.roll || 0) * 16);
+        const hPct = Math.round((lastShaped.height ?? input.height) * 100);
+        $("mVec").textContent = `${ly >= 0 ? "+" : ""}${ly.toFixed(2)} · ${rx >= 0 ? "+" : ""}${rx.toFixed(2)}`;
+        $("vecReadout").innerHTML =
+          `LY ${ly >= 0 ? "+" : ""}${ly.toFixed(2)} · RX ${rx >= 0 ? "+" : ""}${rx.toFixed(2)}<br>` +
+          `ROLL ${rollDeg >= 0 ? "+" : ""}${rollDeg}° · H ${hPct}%${lastShaped.reverse_lifted ? " ↑RUG" : ""}${input.turbo ? " ⚡TURBO" : ""}`;
+
+        const arena = $("arenaWrap");
+        arena.classList.toggle("engaged", input.dragging || lastShaped.active);
+        arena.classList.toggle("locked", input.pointerLocked);
+        arena.classList.toggle("blocked", !!lastShaped.obstacle_clamped);
+
+        const st = lastShaped.obstacle_clamped
+          ? "⚠️ FRONT BRAKE"
+          : lastShaped.active
+            ? (macGlassLive && mirrorSource === "mac_glass" ? "🍎 MAC GLASS LIVE" : (input.turbo ? "⚡ TURBO DRIVE" : "DRIVING"))
+            : (input.pointerLocked ? "🔒 LOCKED · READY" : "IDLE");
+        $("hudStatusTag").textContent = st;
+      }
+
+      function setMode(mode) {
+        if (mode === "mac_glass_info") {
+          openMacModal();
+          return;
+        }
+        prefs.mode = mode;
+        savePrefs();
+        sendImmediateStop(false);
+        document.querySelectorAll(".mode-card[data-mode]").forEach((c) => {
+          if (c.dataset.mode !== "mac_glass_info") c.classList.toggle("active", c.dataset.mode === mode);
+        });
+        const labels = {
+          tether: "MODE: ELASTIC TETHER",
+          flow: "MODE: FINGER FLOW (1:1 VELOCITY)",
+          glide: "MODE: TWO-FINGER GLIDE",
+        };
+        const hints = {
+          tether: "Click & drag anywhere (or press <b>L</b> for 1-finger zero-click hover). Elastic anchor-follow gives instant reversals!",
+          flow: "Press <b>L</b> (or drag) and glide your finger — Beni mirrors your exact finger speed & direction! Stop finger = instant stop.",
+          glide: "Hover here and drag with <b>2 fingers</b> (no click!). macOS inertia is auto-cancelled on lift. Pinch to adjust height!",
+        };
+        $("hudModeTag").textContent = labels[mode] || mode;
+        $("arenaHint").innerHTML = hints[mode] || "";
+      }
+
+      // ------------------------------------------------------------------
+      // Pointer, Coalesced 120 Hz Move, Pointer Lock, Force Touch, Wheel
+      // ------------------------------------------------------------------
+      const arenaWrap = $("arenaWrap");
+      const arenaCanvas = $("arenaCanvas");
+      const arenaCtx = arenaCanvas.getContext("2d");
+      const fpvWrap = $("fpvWrap");
+      const fpvCanvas = $("fpvCanvas");
+      const fpvCtx = fpvCanvas.getContext("2d");
+
+      function resizeCanvases() {
+        for (const [wrap, cv] of [[arenaWrap, arenaCanvas], [fpvWrap, fpvCanvas]]) {
+          const r = wrap.getBoundingClientRect();
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          cv.width = Math.max(10, Math.round(r.width * dpr));
+          cv.height = Math.max(10, Math.round(r.height * dpr));
+        }
+      }
+      window.addEventListener("resize", resizeCanvases);
+      resizeCanvases();
+
+      function applyTetherDelta(dx, dy) {
+        const R = tetherRadius();
+        input.puckX += dx;
+        input.puckY += dy;
+        const dist = Math.hypot(input.puckX, input.puckY);
+        if (dist > R) {
+          // Elastic anchor-follow: pin puck cleanly on rim so reversing never has dead overshoot!
+          const s = R / dist;
+          input.puckX *= s;
+          input.puckY *= s;
+        }
+        input.x = Math.max(-1, Math.min(1, input.puckX / R));
+        input.y = Math.max(-1, Math.min(1, -input.puckY / R));
+        input.lastMoveTs = performance.now();
+      }
+
+      function applyFlowSample(dx, dy, tSec) {
+        const dt = Math.max(0.004, Math.min(0.08, lastFlowEventTs ? (tSec - lastFlowEventTs) : 0.012));
+        lastFlowEventTs = tSec;
+        const scale = 0.00145 * prefs.sensitivity;
+        const vx = Math.max(-1.6, Math.min(1.6, (dx / dt) * scale));
+        const vy = Math.max(-1.6, Math.min(1.6, (-dy / dt) * scale));
+        flowVelX = flowFilterX.filter(vx, tSec);
+        flowVelY = flowFilterY.filter(vy, tSec);
+        const mag = Math.hypot(flowVelX, flowVelY);
+        if (mag > 1.0) {
+          input.x = flowVelX / mag;
+          input.y = flowVelY / mag;
+        } else {
+          input.x = flowVelX;
+          input.y = flowVelY;
+        }
+        input.puckX = input.x * BASE_TETHER_R;
+        input.puckY = -input.y * BASE_TETHER_R;
+        input.lastMoveTs = performance.now();
+      }
+
+      function handlePointerDown(e, sourceEl) {
+        if (e.button === 2) {
+          e.preventDefault();
+          sendImmediateStop(false);
+          return;
+        }
+        if (prefs.mode === "glide") {
+          // Clicking in glide mode acts as instant brake
+          sendImmediateStop(false);
+          return;
+        }
+        if (input.pointerLocked) {
+          // Clicking while Pointer Locked acts as quick center/brake in Cruise mode
+          input.puckX = 0;
+          input.puckY = 0;
+          input.x = 0;
+          input.y = 0;
+          sendImmediateStop(false);
+          return;
+        }
+        e.preventDefault();
+        const rect = arenaWrap.getBoundingClientRect();
+        input.dragging = true;
+        input.pointerId = e.pointerId;
+        input.anchorX = sourceEl === arenaWrap ? (e.clientX - rect.left) : rect.width * 0.5;
+        input.anchorY = sourceEl === arenaWrap ? (e.clientY - rect.top) : rect.height * 0.5;
+        input.puckX = 0;
+        input.puckY = 0;
+        input.x = 0;
+        input.y = 0;
+        input.lastMoveTs = performance.now();
+        lastFlowEventTs = performance.now() / 1000;
+        flowFilterX.reset(0);
+        flowFilterY.reset(0);
+        try { sourceEl.setPointerCapture(e.pointerId); } catch {}
+        updateVectorUI();
+      }
+
+      function handlePointerMove(e) {
+        const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+        const list = events.length ? events : [e];
+
+        if (input.pointerLocked) {
+          for (const ev of list) {
+            const dx = ev.movementX || 0;
+            const dy = ev.movementY || 0;
+            if (dx === 0 && dy === 0) continue;
+            if (prefs.mode === "flow") {
+              applyFlowSample(dx, dy, (ev.timeStamp || performance.now()) / 1000);
+            } else {
+              applyTetherDelta(dx, dy);
+            }
+          }
+          maybeSendDrive(true);
+          return;
+        }
+
+        if (!input.dragging || e.pointerId !== input.pointerId) return;
+        for (const ev of list) {
+          const dx = ev.movementX || 0;
+          const dy = ev.movementY || 0;
+          if (prefs.mode === "flow") {
+            applyFlowSample(dx, dy, (ev.timeStamp || performance.now()) / 1000);
+          } else {
+            const R = tetherRadius();
+            const rect = arenaWrap.getBoundingClientRect();
+            const localX = ev.clientX - rect.left;
+            const localY = ev.clientY - rect.top;
+            let ox = localX - input.anchorX;
+            let oy = localY - input.anchorY;
+            const dist = Math.hypot(ox, oy);
+            if (dist > R) {
+              // Elastic anchor-follow right on screen!
+              const excess = dist - R;
+              input.anchorX += (ox / dist) * excess;
+              input.anchorY += (oy / dist) * excess;
+              ox = (ox / dist) * R;
+              oy = (oy / dist) * R;
+            }
+            input.puckX = ox;
+            input.puckY = oy;
+            input.x = Math.max(-1, Math.min(1, ox / R));
+            input.y = Math.max(-1, Math.min(1, -oy / R));
+            input.lastMoveTs = performance.now();
+          }
+        }
+        maybeSendDrive(true);
+      }
+
+      function handlePointerUp(e) {
+        if (!input.dragging || (e.pointerId != null && e.pointerId !== input.pointerId)) return;
+        input.dragging = false;
+        input.pointerId = null;
+        sendImmediateStop(false);
+      }
+
+      arenaWrap.addEventListener("pointerdown", (e) => handlePointerDown(e, arenaWrap));
+      arenaWrap.addEventListener("pointermove", handlePointerMove);
+      arenaWrap.addEventListener("pointerup", handlePointerUp);
+      arenaWrap.addEventListener("pointercancel", handlePointerUp);
+      arenaWrap.addEventListener("lostpointercapture", handlePointerUp);
+      arenaWrap.addEventListener("contextmenu", (e) => e.preventDefault());
+
+      fpvWrap.addEventListener("pointerdown", (e) => {
+        if (!prefs.fpvDrag) return;
+        handlePointerDown(e, fpvWrap);
+      });
+      fpvWrap.addEventListener("pointermove", handlePointerMove);
+      fpvWrap.addEventListener("pointerup", handlePointerUp);
+      fpvWrap.addEventListener("pointercancel", handlePointerUp);
+      fpvWrap.addEventListener("lostpointercapture", handlePointerUp);
+      fpvWrap.addEventListener("contextmenu", (e) => e.preventDefault());
+
+      // Safari Force Touch -> Turbo Boost
+      arenaWrap.addEventListener("webkitmouseforcechanged", (e) => {
+        if (typeof e.webkitForce === "number") {
+          input.turbo = e.webkitForce >= 2.0 || input.keys.has("ShiftLeft") || input.keys.has("ShiftRight");
+        }
+      });
+
+      // Two-Finger Mac Trackpad Glide + Pinch Height (wheel events)
+      function handleWheel(e) {
+        // Two-finger pinch on macOS fires wheel with ctrlKey === true
+        if (e.ctrlKey) {
+          e.preventDefault();
+          const dh = -e.deltaY * 0.0045;
+          input.height = Math.max(0.08, Math.min(0.96, input.height + dh));
+          $("slHeight").value = Math.round(input.height * 100);
+          $("valHeight").textContent = `${Math.round(input.height * 100)}%`;
+          pushConfigPatch({ base_height: Number(input.height.toFixed(3)) });
+          // A pinch is a deliberate operator height request: send it explicitly (drive packets never carry `h`).
+          sendJson({ t: "d", x: input.x, y: input.y, ry: input.ry, h: Number(input.height.toFixed(3)), mode: prefs.mode, ts: performance.now() });
+          return;
+        }
+        if (prefs.mode !== "glide") return;
+        e.preventDefault();
+
+        const now = performance.now();
+        const dt = Math.max(4, Math.min(80, lastWheelTs ? (now - lastWheelTs) : 16));
+        lastWheelTs = now;
+
+        const sign = prefs.naturalScroll ? 1 : -1;
+        const dx = e.deltaX * sign;
+        const dy = e.deltaY * sign;
+        const mag = Math.hypot(dx, dy);
+
+        // macOS Trackpad Momentum / Inertia Killer:
+        // Post-lift momentum events decay monotonically along a straight collinear line.
+        if (prevWheelMag > 0.1 && mag > 0) {
+          const dot = (dx * prevWheelDx + dy * prevWheelDy) / (mag * prevWheelMag);
+          const shrinking = mag <= prevWheelMag * 0.995 && mag > 0;
+          if (shrinking && dot > 0.992) {
+            inertiaStreak += 1;
+          } else if (mag > prevWheelMag * 1.06 || dot < 0.96) {
+            inertiaStreak = 0;
+            inertiaKilled = false;
+          }
+          if (inertiaStreak >= 3) {
+            inertiaKilled = true;
+          }
+        } else if (mag > 4) {
+          inertiaStreak = 0;
+          inertiaKilled = false;
+        }
+        prevWheelMag = mag;
+        prevWheelDx = dx;
+        prevWheelDy = dy;
+
+        if (inertiaKilled) {
+          wheelX *= 0.25;
+          wheelY *= 0.25;
+          if (Math.hypot(wheelX, wheelY) < 0.04) {
+            wheelX = 0;
+            wheelY = 0;
+            input.x = 0;
+            input.y = 0;
+            sendImmediateStop(false);
+          }
+          return;
+        }
+
+        // Convert high-res trackpad wheel velocity into responsive [-1, 1] vector
+        const gain = 0.036 * prefs.sensitivity;
+        const targetX = Math.max(-1, Math.min(1, (-dx / (dt / 16)) * gain));
+        const targetY = Math.max(-1, Math.min(1, (dy / (dt / 16)) * gain));
+        wheelX = wheelX * 0.42 + targetX * 0.58;
+        wheelY = wheelY * 0.42 + targetY * 0.58;
+        const wMag = Math.hypot(wheelX, wheelY);
+        input.x = wMag > 1 ? wheelX / wMag : wheelX;
+        input.y = wMag > 1 ? wheelY / wMag : wheelY;
+        input.puckX = input.x * BASE_TETHER_R;
+        input.puckY = -input.y * BASE_TETHER_R;
+        input.lastMoveTs = now;
+        maybeSendDrive(true);
+      }
+      arenaWrap.addEventListener("wheel", handleWheel, { passive: false });
+      fpvWrap.addEventListener("wheel", handleWheel, { passive: false });
+
+      // Pointer Lock Control
+      function togglePointerLock() {
+        if (document.pointerLockElement === arenaWrap) {
+          document.exitPointerLock();
+          return;
+        }
+        if (prefs.mode === "glide") setMode("tether");
+        try {
+          const promise = arenaWrap.requestPointerLock({ unadjustedMovement: true });
+          if (promise && promise.catch) {
+            promise.catch(() => arenaWrap.requestPointerLock());
+          }
+        } catch {
+          try { arenaWrap.requestPointerLock(); } catch {}
+        }
+      }
+      $("btnLock").addEventListener("click", togglePointerLock);
+      document.addEventListener("pointerlockchange", () => {
+        input.pointerLocked = document.pointerLockElement === arenaWrap;
+        $("btnLock").textContent = input.pointerLocked ? "🔓 Unlock Pointer (Esc)" : "🔒 Pointer Lock (L)";
+        $("btnLock").className = input.pointerLocked ? "btn btn-cyan" : "btn btn-emerald";
+        const rect = arenaWrap.getBoundingClientRect();
+        input.anchorX = rect.width * 0.5;
+        input.anchorY = rect.height * 0.5;
+        if (!input.pointerLocked) {
+          sendImmediateStop(false);
+        }
+        updateVectorUI();
+      });
+
+      // Keyboard Shortcuts + Fallback WASD
+      window.addEventListener("keydown", (e) => {
+        if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+        input.keys.add(e.code);
+        if (e.code === "ShiftLeft" || e.code === "ShiftRight") input.turbo = true;
+
+        if (e.code === "Space") {
+          e.preventDefault();
+          sendImmediateStop(false);
+          return;
+        }
+        if (e.code === "Escape") {
+          const now = Date.now();
+          if (now - escArmedTs < 650) {
+            sendImmediateStop(true);
+            escArmedTs = 0;
+          } else {
+            escArmedTs = now;
+            sendImmediateStop(false);
+          }
+          return;
+        }
+        if (e.repeat) return;
+        if (e.key === "1") setMode("tether");
+        else if (e.key === "2") setMode("flow");
+        else if (e.key === "3") setMode("glide");
+        else if (e.key.toLowerCase() === "l") togglePointerLock();
+        else if (e.key.toLowerCase() === "q") sendGear("soft");
+        else if (e.key.toLowerCase() === "e") sendGear("sport");
+      });
+      window.addEventListener("keyup", (e) => {
+        input.keys.delete(e.code);
+        if (e.code === "ShiftLeft" || e.code === "ShiftRight") input.turbo = false;
+      });
+
+      // Hard Deadman Safety on Tab Focus Loss
+      window.addEventListener("blur", () => sendImmediateStop(false));
+      document.addEventListener("visibilitychange", () => { if (document.hidden) sendImmediateStop(false); });
+      window.addEventListener("pagehide", () => sendImmediateStop(false));
+
+      // ------------------------------------------------------------------
+      // 50 Hz Drive Loop + Spring / Flow / Glide Decay
+      // ------------------------------------------------------------------
+      function maybeSendDrive(immediate = false) {
+        if (!wsConnected || document.hidden) return;
+        const now = performance.now();
+        if (!immediate && (now - lastSentTs) < 20) return;
+        if (immediate && (now - lastSentTs) < 12) return; // cap burst at ~80 Hz
+
+        // Optional keyboard fallback when trackpad is idle
+        let outX = input.x;
+        let outY = input.y;
+        if (!input.dragging && !input.pointerLocked && Math.hypot(outX, outY) < 0.01) {
+          let kx = 0, ky = 0;
+          if (input.keys.has("KeyW") || input.keys.has("ArrowUp")) ky += 0.78;
+          if (input.keys.has("KeyS") || input.keys.has("ArrowDown")) ky -= 0.78;
+          if (input.keys.has("KeyA") || input.keys.has("ArrowLeft")) kx -= 0.85;
+          if (input.keys.has("KeyD") || input.keys.has("ArrowRight")) kx += 0.85;
+          outX = kx;
+          outY = ky;
+        }
+
+        const active = Math.hypot(outX, outY) > 0.01 || Math.abs(input.ry) > 0.02;
+        if (!active && !wasSendingActive) return;
+
+        lastSentTs = now;
+        if (active) {
+          wasSendingActive = true;
+          sendJson({
+            t: "d",
+            x: Number(outX.toFixed(4)),
+            y: Number(outY.toFixed(4)),
+            ry: Number(input.ry.toFixed(3)),
+            turbo: input.turbo,
+            mode: prefs.mode,
+            ts: now,
+          });
+        } else {
+          wasSendingActive = false;
+          sendJson({ t: "d", x: 0, y: 0, ry: Number(input.ry.toFixed(3)), mode: prefs.mode, ts: now });
+          sendJson({ t: "s" });
+        }
+      }
+
+      setInterval(() => {
+        const now = performance.now();
+        const idleMs = now - input.lastMoveTs;
+
+        // 1. Flow mode: fast decay when finger stops moving (<85ms brake!)
+        if (prefs.mode === "flow" && (input.dragging || input.pointerLocked)) {
+          if (idleMs > 38) {
+            const decay = Math.exp(-0.020 / 0.055);
+            flowVelX *= decay;
+            flowVelY *= decay;
+            if (Math.hypot(flowVelX, flowVelY) < 0.03) {
+              flowVelX = 0;
+              flowVelY = 0;
+              flowFilterX.reset(0);
+              flowFilterY.reset(0);
+            }
+            input.x = Math.max(-1, Math.min(1, flowVelX));
+            input.y = Math.max(-1, Math.min(1, flowVelY));
+            input.puckX = input.x * BASE_TETHER_R;
+            input.puckY = -input.y * BASE_TETHER_R;
+          }
+        }
+
+        // 2. Tether mode in Pointer-Lock with Spring Brake: smooth auto-return when finger pauses
+        if (prefs.mode === "tether" && input.pointerLocked && prefs.springReturn) {
+          if (idleMs > 135 && (Math.abs(input.x) > 0.005 || Math.abs(input.y) > 0.005)) {
+            const decay = Math.exp(-0.020 / 0.068);
+            input.puckX *= decay;
+            input.puckY *= decay;
+            const R = tetherRadius();
+            input.x = input.puckX / R;
+            input.y = -input.puckY / R;
+            if (Math.hypot(input.x, input.y) < 0.03) {
+              input.puckX = 0;
+              input.puckY = 0;
+              input.x = 0;
+              input.y = 0;
+            }
+          }
+        }
+
+        // 3. Two-Finger Glide decay when fingers stop
+        if (prefs.mode === "glide" && (Math.abs(wheelX) > 0.005 || Math.abs(wheelY) > 0.005)) {
+          if (now - lastWheelTs > 65) {
+            const decay = Math.exp(-0.020 / 0.060);
+            wheelX *= decay;
+            wheelY *= decay;
+            if (Math.hypot(wheelX, wheelY) < 0.035) {
+              wheelX = 0;
+              wheelY = 0;
+            }
+            input.x = Math.max(-1, Math.min(1, wheelX));
+            input.y = Math.max(-1, Math.min(1, wheelY));
+            input.puckX = input.x * BASE_TETHER_R;
+            input.puckY = -input.y * BASE_TETHER_R;
+          }
+        }
+
+        maybeSendDrive(false);
+      }, 20); // 50 Hz exact match to Beni UCP heartbeat
+
+      // ------------------------------------------------------------------
+      // 60 fps Canvas Renderers: Trackpad Arena + FPV AR Path Ribbon
+      // ------------------------------------------------------------------
+      function renderArena() {
+        const w = arenaCanvas.width;
+        const h = arenaCanvas.height;
+        const dpr = w / Math.max(1, arenaWrap.clientWidth);
+        const ctx = arenaCtx;
+        ctx.clearRect(0, 0, w, h);
+
+        const cx = (input.dragging && prefs.mode === "tether") ? input.anchorX * dpr : w * 0.5;
+        const cy = (input.dragging && prefs.mode === "tether") ? input.anchorY * dpr : h * 0.5;
+        const R = Math.min(Math.min(w, h) * 0.40, tetherRadius() * dpr);
+
+        // Subtle grid
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.06)";
+        ctx.lineWidth = 1;
+        const step = 36 * dpr;
+        ctx.beginPath();
+        for (let gx = (w * 0.5) % step; gx < w; gx += step) { ctx.moveTo(gx, 0); ctx.lineTo(gx, h); }
+        for (let gy = (h * 0.5) % step; gy < h; gy += step) { ctx.moveTo(0, gy); ctx.lineTo(w, gy); }
+        ctx.stroke();
+
+        // Concentric speed rings
+        for (const frac of [0.25, 0.5, 0.75, 1.0]) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, R * frac, 0, Math.PI * 2);
+          ctx.strokeStyle = frac === 1.0 ? "rgba(56, 189, 248, 0.34)" : "rgba(148, 163, 184, 0.14)";
+          ctx.lineWidth = frac === 1.0 ? 2 * dpr : 1 * dpr;
+          ctx.stroke();
+        }
+        // Deadzone ring
+        ctx.beginPath();
+        ctx.arc(cx, cy, R * (serverConfig.deadzone || 0.06), 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(148, 163, 184, 0.08)";
+        ctx.fill();
+
+        // Crosshair axes & compass hints
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.18)";
+        ctx.lineWidth = 1 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(cx - R - 14 * dpr, cy); ctx.lineTo(cx + R + 14 * dpr, cy);
+        ctx.moveTo(cx, cy - R - 14 * dpr); ctx.lineTo(cx, cy + R + 14 * dpr);
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(148, 163, 184, 0.55)";
+        ctx.font = `700 ${11 * dpr}px Inter, system-ui, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.fillText("FWD", cx, cy - R - 10 * dpr);
+        ctx.fillText("REV", cx, cy + R + 19 * dpr);
+        ctx.fillText("SPIN L", cx - R - 26 * dpr, cy + 4 * dpr);
+        ctx.fillText("SPIN R", cx + R + 26 * dpr, cy + 4 * dpr);
+
+        // Mirror raw capacitive fingers from Native Mac Glass helper
+        if (macGlassLive && mirrorFingers.length > 0) {
+          for (const f of mirrorFingers) {
+            const fx = f.x * w;
+            const fy = (1 - f.y) * h;
+            const rad = Math.max(14, (f.size || 1.0) * 16) * dpr;
+            ctx.beginPath();
+            ctx.arc(fx, fy, rad, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(16, 185, 129, 0.28)";
+            ctx.fill();
+            ctx.strokeStyle = "#34d399";
+            ctx.lineWidth = 2 * dpr;
+            ctx.stroke();
+          }
+        }
+
+        // Raw input vector (ghost ring) + Shaped output vector (glowing puck)
+        const rawPx = cx + input.x * R;
+        const rawPy = cy - input.y * R;
+        const shPx = cx + (lastShaped.rx || 0) * R;
+        const shPy = cy - (lastShaped.ly || 0) * R;
+
+        if (Math.hypot(input.x, input.y) > 0.015 || lastShaped.active) {
+          // Elastic tether gradient line
+          const grad = ctx.createLinearGradient(cx, cy, shPx, shPy);
+          const color = lastShaped.obstacle_clamped ? "#f59e0b" : (lastShaped.ly < -0.05 ? "#a78bfa" : "#22d3ee");
+          grad.addColorStop(0, "rgba(34, 211, 238, 0.25)");
+          grad.addColorStop(1, color);
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(shPx, shPy);
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 4 * dpr;
+          ctx.lineCap = "round";
+          ctx.stroke();
+
+          // Ghost raw target dot
+          ctx.beginPath();
+          ctx.arc(rawPx, rawPy, 8 * dpr, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(226, 232, 240, 0.45)";
+          ctx.lineWidth = 1.5 * dpr;
+          ctx.stroke();
+
+          // Solid shaped actuator puck
+          ctx.beginPath();
+          ctx.arc(shPx, shPy, 17 * dpr, 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 18 * dpr;
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          ctx.beginPath();
+          ctx.arc(shPx, shPy, 7 * dpr, 0, Math.PI * 2);
+          ctx.fillStyle = "#ffffff";
+          ctx.fill();
+        } else {
+          // Resting center anchor
+          ctx.beginPath();
+          ctx.arc(cx, cy, 8 * dpr, 0, Math.PI * 2);
+          ctx.fillStyle = input.pointerLocked ? "#10b981" : "#38bdf8";
+          ctx.fill();
+        }
+      }
+
+      function renderFpvOverlay() {
+        const w = fpvCanvas.width;
+        const h = fpvCanvas.height;
+        const dpr = w / Math.max(1, fpvWrap.clientWidth);
+        const ctx = fpvCtx;
+        ctx.clearRect(0, 0, w, h);
+
+        // 1. Person target boxes from onboard AI
+        for (const tg of (telemetry.targets || [])) {
+          const bx = (tg.cx - tg.w / 2) * w;
+          const by = (tg.cy - tg.h / 2) * h;
+          const bw = tg.w * w;
+          const bh = tg.h * h;
+          ctx.strokeStyle = tg.locked ? "#10b981" : "rgba(34, 211, 238, 0.78)";
+          ctx.lineWidth = 2 * dpr;
+          ctx.strokeRect(bx, by, bw, bh);
+          ctx.fillStyle = "rgba(5, 9, 18, 0.72)";
+          ctx.fillRect(bx, Math.max(0, by - 18 * dpr), 96 * dpr, 17 * dpr);
+          ctx.fillStyle = "#e0f2fe";
+          ctx.font = `700 ${10 * dpr}px Inter, system-ui, sans-serif`;
+          ctx.fillText(`${tg.label} ${tg.distance_m ? tg.distance_m + "m" : ""}`, bx + 4 * dpr, Math.max(12 * dpr, by - 5 * dpr));
+        }
+
+        // 2. AR Predicted Ground Path Corridor
+        const ly = lastShaped.ly || 0;
+        const rx = lastShaped.rx || 0;
+        if (Math.abs(ly) > 0.04 || Math.abs(rx) > 0.04) {
+          const isRev = ly < -0.04;
+          const isSpin = Math.abs(ly) <= 0.06 && Math.abs(rx) > 0.06;
+          const color = lastShaped.obstacle_clamped ? "#f59e0b" : (isRev ? "#a78bfa" : "#22d3ee");
+
+          if (isSpin) {
+            // In-place pivot arc indicator
+            const dir = rx > 0 ? 1 : -1;
+            const arcR = 46 * dpr;
+            const cx = w * 0.5;
+            const cy = h * 0.80;
+            ctx.beginPath();
+            ctx.arc(cx, cy, arcR, Math.PI * 1.15, Math.PI * 1.85);
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 4 * dpr;
+            ctx.stroke();
+            const ax = cx + dir * arcR * 0.88;
+            const ay = cy - arcR * 0.45;
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(ax, ay, 6 * dpr, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            // Perspective ground rails curving smoothly with rx
+            const steps = 16;
+            const reach = Math.min(1.0, Math.abs(ly)) * 0.42;
+            const halfW0 = w * 0.16;
+            const drawRail = (side) => {
+              ctx.beginPath();
+              for (let i = 0; i <= steps; i++) {
+                const t = i / steps;
+                const y = h * (0.96 - t * reach);
+                const persp = 1.0 - t * 0.62;
+                const curve = rx * (t * t) * w * 0.34 * (isRev ? -0.65 : 1.0);
+                const x = w * 0.5 + side * halfW0 * persp + curve;
+                if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+              }
+              ctx.strokeStyle = color;
+              ctx.lineWidth = 3 * dpr;
+              ctx.stroke();
+            };
+            drawRail(-1);
+            drawRail(1);
+
+            // Center dashed vector spline
+            ctx.save();
+            ctx.setLineDash([7 * dpr, 6 * dpr]);
+            ctx.beginPath();
+            for (let i = 0; i <= steps; i++) {
+              const t = i / steps;
+              const y = h * (0.96 - t * reach);
+              const curve = rx * (t * t) * w * 0.34 * (isRev ? -0.65 : 1.0);
+              const x = w * 0.5 + curve;
+              if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.strokeStyle = "rgba(255,255,255,0.65)";
+            ctx.lineWidth = 2 * dpr;
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+
+      function animFrame() {
+        renderArena();
+        renderFpvOverlay();
+        requestAnimationFrame(animFrame);
+      }
+      requestAnimationFrame(animFrame);
+
+      // ------------------------------------------------------------------
+      // Buttons, Sliders, Toggles & Native Mac Glass Modal
+      // ------------------------------------------------------------------
+      document.querySelectorAll(".mode-card[data-mode]").forEach((btn) => {
+        btn.addEventListener("click", () => setMode(btn.dataset.mode));
+      });
+
+      $("btnStop").addEventListener("click", () => sendImmediateStop(false));
+      $("btnEstop").addEventListener("click", () => sendImmediateStop(true));
+      $("btnBannerStand").addEventListener("click", () => sendJson({ t: "act", action: "stand" }));
+
+      function sendGear(gear) {
+        document.querySelectorAll("[data-gear]").forEach((b) => b.classList.toggle("active", b.dataset.gear === gear));
+        sendJson({ t: "act", action: "gear", args: { gear } });
+      }
+      document.querySelectorAll("[data-gear]").forEach((b) => {
+        b.addEventListener("click", () => sendGear(b.dataset.gear));
+      });
+
+      document.querySelectorAll("[data-act]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const action = b.dataset.act;
+          const args = b.dataset.dir ? { direction: b.dataset.dir } : {};
+          sendJson({ t: "act", action, args });
+        });
+      });
+
+      document.querySelectorAll("[data-smap]").forEach((b) => {
+        b.addEventListener("click", () => pushConfigPatch({ steering_map: b.dataset.smap }));
+      });
+
+      document.querySelectorAll("[data-toggle]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const k = b.dataset.toggle;
+          pushConfigPatch({ [k]: !serverConfig[k] });
+        });
+      });
+
+      function syncLocalToggles() {
+        $("btnSpringMode").textContent = prefs.springReturn ? "🧲 Spring Brake" : "✈️ Cruise Hold";
+        $("btnSpringMode").classList.toggle("on", prefs.springReturn);
+        $("btnNaturalScroll").textContent = prefs.naturalScroll ? "✌️ Natural Scroll: ON" : "✌️ Natural Scroll: INV";
+        $("btnNaturalScroll").classList.toggle("on", prefs.naturalScroll);
+        $("btnFpvDragToggle").textContent = prefs.fpvDrag ? "🖱️ Drag on FPV: ON" : "🖱️ Drag on FPV: OFF";
+        $("btnFpvDragToggle").classList.toggle("on", prefs.fpvDrag);
+        $("slSens").value = Math.round(prefs.sensitivity * 100);
+        $("valSens").textContent = `${prefs.sensitivity.toFixed(2)}×`;
+      }
+
+      $("btnSpringMode").addEventListener("click", () => {
+        prefs.springReturn = !prefs.springReturn;
+        savePrefs();
+        syncLocalToggles();
+      });
+      $("btnNaturalScroll").addEventListener("click", () => {
+        prefs.naturalScroll = !prefs.naturalScroll;
+        savePrefs();
+        syncLocalToggles();
+      });
+      $("btnFpvDragToggle").addEventListener("click", () => {
+        prefs.fpvDrag = !prefs.fpvDrag;
+        savePrefs();
+        syncLocalToggles();
+      });
+
+      $("slMaxSpeed").addEventListener("input", (e) => {
+        const v = Number(e.target.value) / 100;
+        $("valMaxSpeed").textContent = `${e.target.value}%`;
+        pushConfigPatch({ max_speed: v });
+      });
+      $("slMaxTurn").addEventListener("input", (e) => {
+        const v = Number(e.target.value) / 100;
+        $("valMaxTurn").textContent = `${e.target.value}%`;
+        pushConfigPatch({ max_turn: v });
+      });
+      $("slExpo").addEventListener("input", (e) => {
+        const v = Number(e.target.value) / 100;
+        $("valExpo").textContent = `${e.target.value}%`;
+        pushConfigPatch({ expo: v });
+      });
+      $("slSens").addEventListener("input", (e) => {
+        prefs.sensitivity = Number(e.target.value) / 100;
+        $("valSens").textContent = `${prefs.sensitivity.toFixed(2)}×`;
+        savePrefs();
+      });
+      $("slHeight").addEventListener("input", (e) => {
+        const v = Number(e.target.value) / 100;
+        input.height = v;
+        $("valHeight").textContent = `${e.target.value}%`;
+        pushConfigPatch({ base_height: v });
+        sendJson({ t: "d", x: input.x, y: input.y, ry: input.ry, h: v, mode: prefs.mode, ts: performance.now() });
+      });
+      $("slPitch").addEventListener("input", (e) => {
+        const v = Number(e.target.value) / 100;
+        input.ry = v;
+        $("valPitch").textContent = `${e.target.value}%`;
+        sendJson({ t: "d", x: input.x, y: input.y, ry: v, mode: prefs.mode, ts: performance.now() });
+      });
+      $("slPitch").addEventListener("dblclick", () => {
+        input.ry = 0;
+        $("slPitch").value = "0";
+        $("valPitch").textContent = "0%";
+        sendJson({ t: "d", x: input.x, y: input.y, ry: 0, mode: prefs.mode, ts: performance.now() });
+      });
+
+      function openMacModal() {
+        const proto = location.protocol === "https:" ? "wss:" : "ws:";
+        const tok = new URLSearchParams(location.search).get("token");
+        const tokQ = tok ? `?token=${encodeURIComponent(tok)}` : "";
+        const tokAmp = tok ? `&token=${encodeURIComponent(tok)}` : "";
+        const helperUrl = `${location.origin}/api/trackpad/mac-pilot.py${tokQ}`;
+        const targetWs = `${proto}//${location.host}/ws/trackpad?role=mac_glass${tokAmp}`;
+        $("macCmdBox").textContent = `curl -sS "${helperUrl}" -o /tmp/beni_mac_pilot.py && python3 /tmp/beni_mac_pilot.py --url "${targetWs}"`;
+        $("glassModal").classList.add("open");
+      }
+      $("btnCloseModal").addEventListener("click", () => $("glassModal").classList.remove("open"));
+      $("glassModal").addEventListener("click", (e) => {
+        if (e.target === $("glassModal")) $("glassModal").classList.remove("open");
+      });
+      $("btnCopyMacCmd").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText($("macCmdBox").textContent);
+          $("btnCopyMacCmd").textContent = "✓ Copied!";
+          setTimeout(() => { $("btnCopyMacCmd").textContent = "📋 Copy One-Liner"; }, 1800);
+        } catch {}
+      });
+
+      // Init
+      syncLocalToggles();
+      setMode(prefs.mode);
+      connectWs();
+    })();
+  </script>
+</body>
+</html>

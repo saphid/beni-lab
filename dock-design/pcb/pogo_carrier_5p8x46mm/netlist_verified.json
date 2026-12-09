@@ -1,0 +1,40 @@
+{
+  "drc": {
+    "board_size_mm": [
+      5.8,
+      46.0
+    ],
+    "components_total": 4,
+    "routed_nets_count": 2,
+    "copper_segments": 4,
+    "vias": 0,
+    "pogo_pth_drill_mm": 0.88,
+    "pogo_pth_min_finished_mm_at_minus_0p08_tol": 0.8,
+    "pogo_pad_od_mm": 2.6,
+    "overall_min_copper_clearance_mm": 25.4,
+    "pad_collisions": 0,
+    "trace_clearance_violations": 0,
+    "via_clearance_violations": 0,
+    "unrouted_nets": 0,
+    "drc_pass": true,
+    "pth_holes": 4,
+    "npth_holes": 0
+  },
+  "component_count_by_assembly": {
+    "SMT_JLCPCB": 0,
+    "MODULE_USER": 0,
+    "THT_USER": 4
+  },
+  "resistor_count": 0,
+  "capacitor_count": 0,
+  "nets": {
+    "GND": [
+      "P2.1",
+      "W2.1"
+    ],
+    "VPOGO_PLUS": [
+      "P1.1",
+      "W1.1"
+    ]
+  }
+}

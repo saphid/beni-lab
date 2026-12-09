@@ -1,0 +1,565 @@
+{
+  "drc": {
+    "board_size_mm": [
+      88.0,
+      60.0
+    ],
+    "coordinate_system": "Quadrant I (X=[0..88], Y=[0..60])",
+    "smt_components": 75,
+    "tht_user_connectors": 5,
+    "fiducials": 3,
+    "routed_nets_count": 39,
+    "copper_segments_routed": 745,
+    "copper_pour_strokes": 3241,
+    "pour_area_mm2": {
+      "GND:bot": 4087.8,
+      "GND:top": 3429.9,
+      "VBUS_15V:bot": 95.6,
+      "VBUS_15V:top": 101.9,
+      "VBUS_FUSED:top": 36.9,
+      "VPOGO_PLUS:bot": 90.2,
+      "VPOGO_PLUS:top": 94.7
+    },
+    "vias": 116,
+    "u1_in_out_thermal_vias_0p4mm": [
+      10,
+      10
+    ],
+    "gnd_stitching_0p4mm_vias": 6,
+    "min_pad_to_pad_mm": 0.2,
+    "min_courtyard_clearance_mm": 0.0,
+    "min_pad_to_trace_mm": 0.185,
+    "min_trace_to_trace_mm": 0.184,
+    "min_via_to_pad_mm": 0.213,
+    "min_via_to_smt_pad_edge_mm": 0.15,
+    "min_via_to_trace_mm": 0.2,
+    "min_via_to_via_mm": 0.191,
+    "overall_min_copper_clearance_mm": 0.184,
+    "min_copper_to_board_edge_mm": 0.5,
+    "min_m3_npth_to_copper_edge_mm": 2.412,
+    "min_drill_to_drill_edge_mm": 0.4,
+    "duplicate_drills": 0,
+    "power_path_continuity_verified": {
+      "VBUS_IN:J1.1->F1.2(>=1.8mm/pour,top)": true,
+      "VBUS_FUSED:F1.1->Q_REV.5(>=1.5mm/pour,top)": true,
+      "VBUS_FUSED:F1.1->D1.1(>=1.5mm/pour,top)": true,
+      "VBUS_15V:Q_REV.1->U1.5(>=0.3mm/pour,top)": true,
+      "VBUS_15V:Q_REV.1->C_IN.1(>=0.3mm/pour,top)": true,
+      "VPOGO_PLUS:U1.6->J2.2(>=0.3mm/pour,top)": true,
+      "VPOGO_PLUS:U1.6->D_OUT.1(>=0.3mm/pour,top)": true,
+      "VPOGO_PLUS:U1.6->C_OUT.1(>=0.3mm/pour,top)": true,
+      "GND:J2.1->J1.2(>=2.0mm/pour,bot)": true
+    },
+    "pruned_unused_vias_and_stub_segments": [
+      1,
+      3
+    ],
+    "dangling_segment_ends": 0,
+    "tht_gnd_thermal_relief_spokes": {
+      "J1.2:bot": 4,
+      "J2.1:bot": 4,
+      "J3.2:bot": 1,
+      "J_EXP_A.3:bot": 1,
+      "J_EXP_B.5:bot": 3,
+      "J1.2:top": 4,
+      "J2.1:top": 4,
+      "J3.2:top": 1,
+      "J_EXP_A.3:top": 2,
+      "J_EXP_B.5:top": 2
+    },
+    "drc_pass": true
+  },
+  "bom_summary": {
+    "smt_total_parts": 75,
+    "smt_unique_skus": 31,
+    "extended_skus_count": 5,
+    "extended_skus": [
+      "C193627:EEE-FT1V470AR",
+      "C2864845:TPS259474LRPWR",
+      "C48467:0451005.MRL",
+      "C49318349:1206L025/30V",
+      "C504129:CJQ13P04"
+    ],
+    "preferred_skus_count": 1,
+    "preferred_skus": [
+      "C19077577:SMBJ22CA"
+    ],
+    "basic_skus_count": 25,
+    "tht_user_connectors": 5,
+    "tht_library_map_worst_mm": {
+      "J1": 0.067,
+      "J2": 0.0,
+      "J3": 0.0,
+      "J_EXP_A": 0.0,
+      "J_EXP_B": 0.0
+    }
+  },
+  "electrical_verification": {
+    "note": "Box-corner checks vs TI SLVSFC9C (May 2026) at a 0-70 C board rating. *_estimate values are not guarantees; Gate 0 and BT0-BT10 are the release gates.",
+    "operating_temp_rating_c": [
+      0,
+      70
+    ],
+    "uvlo_fall_nom_and_wc_v": [
+      11.5,
+      10.91,
+      12.22
+    ],
+    "uvlo_rise_nom_and_wc_v": [
+      12.64,
+      12.0,
+      13.37
+    ],
+    "uvlo_hysteresis_min_v": 0.66,
+    "uvlo_divider": "47.0k (fed by channel-A PNP) / (10.0k || 10.0k)",
+    "ovlo_divider": "20.0k / (2.70k || 3.00k) from VBUS_15V (no diode term)",
+    "en_ovlo_pin_with_one_bottom_resistor_open_at_25p2v_v": [
+      4.49,
+      3.34
+    ],
+    "threshold_note": "OVLO/UVLO limits are steady-state input thresholds. A slow wrong-brick ramp passes through the UVLO-OVLO window and can briefly energise J2 before OVLO trips (BT2b).",
+    "ovlo_fall_nom_and_wc_v": [
+      16.43,
+      15.78,
+      17.29
+    ],
+    "ovlo_rise_nom_and_wc_v": [
+      18.09,
+      17.35,
+      18.95
+    ],
+    "ovlo_hysteresis_min_v": 0.97,
+    "wrong_brick_at_plug_in": {
+      "15v_plus5pct_15p75v": "enabled (OVLO fall min > 15.75 V)",
+      "19v_minus5pct_18p05v": "NOT guaranteed cut off (OVLO rise max 18.95 V) - unsupported",
+      "20v_minus5pct_19p00v": "steady-state cut off (OVLO rise max 18.95 V < 19.00 V); a slow ramp can pass the window first",
+      "24v_plus5pct_25p20v": "UNSUPPORTED: above U1 23 V operating limit and above D1 V_BR min 24.4 V (TVS may conduct)"
+    },
+    "en_ovlo_pin_at_35p5v_tvs_clamp_v": [
+      3.48,
+      2.4
+    ],
+    "d1_tvs_clamp_at_rated_ipp_v": 35.5,
+    "d1_tvs_note": "35.5 V is the clamp at 16.9 A rated Ipp and exceeds U1.IN 28 V abs max; realistic hot-plug clamp level must be measured at U1.IN (BT1b).",
+    "qrev_vgs_at_35p5v_and_at_uvlo_fall_min_v": [
+      -17.93,
+      -5.4
+    ],
+    "qrev_power_3a_hot_w_estimate": 0.297,
+    "reversed_brick_with_docked_robot": {
+      "j1_v": -15.75,
+      "robot_out_v": 16.8,
+      "u1_in_v_bound_with_d_incl": -0.3,
+      "u1_in_v_bound_without_clamp_100ua": -1.95,
+      "u1_in_abs_min_allowed_v": -4.2,
+      "qrev_vds_v": 15.75
+    },
+    "energised_reversal": "EXCLUDED: a reversed brick applied while VBUS_15V is still charged turns Q_REV on (Vgs = -Vs/2) and dumps C_IN into the brick. Qualified only after VBUS_15V < 1 V.",
+    "vbus_15v_decay_to_1v_after_unplug_s_estimate": 0.142,
+    "resistor_window_pct_incl_tcr_0_70c": 1.45,
+    "belly_ok_min_note": "Room-temperature estimate (HT7533-1 +/-3 % at 25 C); line, load and temperature drift not included.",
+    "channel_a_npn_ib_min_ma": 0.157,
+    "channel_a_npn_ic_12v_ma": 0.233,
+    "channel_a_pnp_ib_and_load_12v_ma": [
+      0.225,
+      0.233
+    ],
+    "channel_a_npn_ic_at_35p5v_ma": 0.747,
+    "channel_a_off_en_v_max": 0.001,
+    "channel_b_en_shunt_g_12v_min_15v_nom_35p5v_max_v": [
+      2.77,
+      3.57,
+      8.68
+    ],
+    "coldbreak_belly_open_to_hfet_off_typ_us_estimate": 101.9,
+    "coldbreak_note": "Typical estimate only (TI t_D,OFF has no max). Robot pads stay at battery voltage after U1 turns off, so BT4 qualifies pogo CURRENT at physical separation; required mechanical lead: belly switch must open >= 1.0 ms before pogo separation at max lift speed.",
+    "i_lim_nom_and_wc_a_extrapolated_from_ti_750ohm_row": [
+      3.67,
+      3.22,
+      4.03
+    ],
+    "imon_gain_v_per_a_nom": 0.1655,
+    "imon_at_3a_min_max_v": [
+      0.4455,
+      0.5509
+    ],
+    "imon_short_gnd_ilim_shift_pct": 2.75,
+    "imon_driven_3v3_ilim_a_estimate": 3.22,
+    "dvdt_sr_nom_v_per_ms": 2.0,
+    "dvdt_ramp_15v_nom_fast_slow_ms_estimate": [
+      7.5,
+      3.91,
+      22.51
+    ],
+    "inrush_102uf_nom_and_max_a_estimate": [
+      0.204,
+      0.393
+    ],
+    "itimer_blanking_ms_typ_min_max": [
+      8.39,
+      4.63,
+      15.96
+    ],
+    "u1_loss_during_blanking_at_2x_ilim_max_w": 2.92,
+    "pg_on_out_rise_fall_wc_v": [
+      [
+        11.98,
+        13.07
+      ],
+      [
+        10.9,
+        11.93
+      ]
+    ],
+    "pgth_pin_at_35p5v_out_v": 3.5,
+    "pgth_pin_one_bottom_open_at_35p5v_v": 6.38,
+    "r_bulk_power_at_25v_mw": 62.0,
+    "c_bulk_clamp_reset_s_estimate": 0.91,
+    "dvdt_note": "TPS259474x restarts with dVdt after OVLO recovery (470x would bypass it). After a fast-trip it retries current-limited.",
+    "fault_behaviour": "TPS259474L (fitted): overload between I_LIM and 2x I_LIM is passed for the ITIMER blanking time, then the circuit breaker opens (t_CB 2 us) and LATCHES. Hard short (> 2x I_LIM or > 22 A): fast-trip 500 ns typ (TI gives no max), ~30 us de-glitch, then current-limited operation (TI Table 7-3: short itself not latched) until thermal shutdown, which latches. Latches clear with EN < V_SD(F) (belly open, SMART_DISABLE pulse) or VIN -> 0 V. PG (J_EXP_B.1) is a status flag (PGTH = OUT/10.4), not proof of conduction.",
+    "u1_power_3a_typ_and_max_w": [
+      0.254,
+      0.405
+    ],
+    "u1_thermal_note": "TI 74.5 C/W is a JEDEC 4-layer figure and does not apply. Junction temperature is qualified by BT9 in the closed enclosure.",
+    "vbus_sns_at_15v_24v_v": [
+      0.92,
+      1.49
+    ],
+    "j3_3v3_sw_3closed_v": 2.39,
+    "j3_short_rldo_each_mw": 64.0,
+    "j3_short_ldo_at_24v_mw": 198.4,
+    "vpad_sns_zero_v": 1.2453,
+    "vpad_sns_at_minus_and_plus_16p8v_v": [
+      0.294,
+      2.196
+    ],
+    "idle_pad_voltage_mv": 24.67,
+    "expansion_vpad_backfeed_at_5v_drive_ma": 0.11,
+    "all_model_checks_pass": true
+  },
+  "nets": {
+    "+3V3_SW": [
+      "J3.3",
+      "R_J3_3V3.2"
+    ],
+    "+3V3_SYS": [
+      "C_LDO_OUT.1",
+      "D_VP_CL.2",
+      "R_J3_3V3.1",
+      "R_PG.1",
+      "R_VP2.1",
+      "U_LDO.3"
+    ],
+    "BELLY_OK": [
+      "C_F_BELLY.1",
+      "J3.1",
+      "R_PD_BELLY.1",
+      "R_QB.1",
+      "R_TEL_B.1",
+      "R_UVN.1"
+    ],
+    "BELLY_TB": [
+      "Q_TEL_BELLY.1",
+      "R_TEL_B.2"
+    ],
+    "BELLY_TEL_N": [
+      "J_EXP_A.5",
+      "Q_TEL_BELLY.3"
+    ],
+    "BULK_P": [
+      "C_BULK.1",
+      "D_BULK.1",
+      "R_BULK.1"
+    ],
+    "DVDT_NODE": [
+      "C_DVDT.2",
+      "U1.7"
+    ],
+    "EFUSE_PG": [
+      "J_EXP_B.1",
+      "R_PG.2",
+      "U1.3"
+    ],
+    "EFUSE_PGTH": [
+      "R_PGTH_B1.1",
+      "R_PGTH_B2.1",
+      "R_PGTH_T.2",
+      "U1.4"
+    ],
+    "EN_NODE": [
+      "C_UV.1",
+      "Q_EN_SHUNT.3",
+      "Q_INH.3",
+      "R_UV1.1",
+      "R_UV2A.1",
+      "R_UV2B.1",
+      "U1.1"
+    ],
+    "EN_SHUNT_G": [
+      "Q_BELLY.3",
+      "Q_EN_SHUNT.1",
+      "R_EN_PD.1",
+      "R_EN_PU.2"
+    ],
+    "EXP_PROT": [
+      "D_EXP.1",
+      "PTC_EXP.1"
+    ],
+    "GND": [
+      "C_BULK.2",
+      "C_DVDT.1",
+      "C_F_BELLY.2",
+      "C_F_WL.2",
+      "C_F_WR.2",
+      "C_IMON.2",
+      "C_IN.2",
+      "C_INH.2",
+      "C_ITIMER.1",
+      "C_LDO_IN.2",
+      "C_LDO_OUT.2",
+      "C_OUT.2",
+      "C_UV.2",
+      "C_VIN.2",
+      "C_VP.2",
+      "D1.2",
+      "D2.2",
+      "D_INCL.2",
+      "D_OUT.2",
+      "D_VP_CL.1",
+      "J1.2",
+      "J2.1",
+      "J3.2",
+      "J_EXP_A.3",
+      "J_EXP_B.5",
+      "LED_LIVE.2",
+      "Q_BELLY.2",
+      "Q_EN_SHUNT.2",
+      "Q_INH.2",
+      "Q_TEL_BELLY.2",
+      "Q_UVN.2",
+      "R_BLEED.2",
+      "R_BULK.2",
+      "R_EN_PD.2",
+      "R_ILM1.1",
+      "R_ILM2.1",
+      "R_INH_PD.2",
+      "R_OV2A.2",
+      "R_OV2B.2",
+      "R_PD_BELLY.2",
+      "R_PD_WL.2",
+      "R_PD_WR.2",
+      "R_PGTH_B1.2",
+      "R_PGTH_B2.2",
+      "R_QG2.2",
+      "R_UV2A.2",
+      "R_UV2B.2",
+      "R_VIN2.2",
+      "R_VP3.2",
+      "U1.8",
+      "U_LDO.1"
+    ],
+    "ILM_NODE": [
+      "R_ILM1.2",
+      "R_ILM2.2",
+      "R_IMON_S.2",
+      "U1.9"
+    ],
+    "IMON_ADC": [
+      "C_IMON.1",
+      "J_EXP_B.4",
+      "R_IMON_S.1"
+    ],
+    "ITIMER_NODE": [
+      "C_ITIMER.2",
+      "U1.10"
+    ],
+    "LDO_IN": [
+      "C_LDO_IN.1",
+      "R_LDO1.2",
+      "R_LDO2.2",
+      "U_LDO.2",
+      "U_LDO.TAB"
+    ],
+    "LED_A": [
+      "LED_LIVE.1",
+      "R_LED.2"
+    ],
+    "OVLO_NODE": [
+      "R_OV1.1",
+      "R_OV2A.1",
+      "R_OV2B.1",
+      "U1.2"
+    ],
+    "QB_G": [
+      "Q_BELLY.1",
+      "R_QB.2"
+    ],
+    "QREV_G": [
+      "Q_REV.4",
+      "R_QG1.2",
+      "R_QG2.1"
+    ],
+    "SMART_DISABLE": [
+      "C_INH.1",
+      "J_EXP_A.4",
+      "Q_INH.1",
+      "R_INH_PD.1"
+    ],
+    "SW_WL": [
+      "C_F_WL.1",
+      "J3.4",
+      "R_PD_WL.1",
+      "R_S_WL.1"
+    ],
+    "SW_WL_1K": [
+      "J_EXP_A.6",
+      "R_S_WL.2"
+    ],
+    "SW_WR": [
+      "C_F_WR.1",
+      "J3.5",
+      "R_PD_WR.1",
+      "R_S_WR.1"
+    ],
+    "SW_WR_1K": [
+      "J_EXP_A.7",
+      "R_S_WR.2"
+    ],
+    "UVN_B": [
+      "Q_UVN.1",
+      "R_UVN.2"
+    ],
+    "UVN_C": [
+      "Q_UVN.3",
+      "R_UVP_B.1"
+    ],
+    "UVP_B": [
+      "Q_UVP.1",
+      "R_UVP_B.2",
+      "R_UVP_BE.1"
+    ],
+    "UV_FEED": [
+      "Q_UVP.3",
+      "R_UV1.2"
+    ],
+    "VBUS_15V": [
+      "C_IN.1",
+      "D_BULK.2",
+      "D_EXP.2",
+      "D_INCL.1",
+      "D_LDO.2",
+      "Q_REV.1",
+      "Q_REV.2",
+      "Q_REV.3",
+      "Q_UVP.2",
+      "R_OV1.2",
+      "R_QG1.1",
+      "R_UVP_BE.2",
+      "U1.5"
+    ],
+    "VBUS_EXP": [
+      "J_EXP_A.1",
+      "PTC_EXP.2"
+    ],
+    "VBUS_FUSED": [
+      "D1.1",
+      "F1.1",
+      "Q_REV.5",
+      "Q_REV.6",
+      "Q_REV.7",
+      "Q_REV.8"
+    ],
+    "VBUS_IN": [
+      "F1.2",
+      "J1.1"
+    ],
+    "VBUS_PROT": [
+      "D_LDO.1",
+      "R_EN_PU.1",
+      "R_LDO1.1",
+      "R_LDO2.1",
+      "R_VIN1.1"
+    ],
+    "VBUS_SNS": [
+      "C_VIN.1",
+      "J_EXP_B.2",
+      "R_VIN1.2",
+      "R_VIN2.1"
+    ],
+    "VPAD_SNS": [
+      "C_VP.1",
+      "D_VP_CL.3",
+      "R_VP1.2",
+      "R_VP2.2",
+      "R_VP3.1",
+      "R_VPAD_ISO.1"
+    ],
+    "VPAD_SNS_EXP": [
+      "J_EXP_B.3",
+      "R_VPAD_ISO.2"
+    ],
+    "VPOGO_PLUS": [
+      "C_OUT.1",
+      "D2.1",
+      "D_OUT.1",
+      "J2.2",
+      "R_BLEED.1",
+      "R_LED.1",
+      "R_PGTH_T.1",
+      "R_VP1.1",
+      "U1.6"
+    ]
+  },
+  "independent_gerber_verification": {
+    "gerber_raster_resolution_px_per_mm": 25,
+    "copper_islands_extracted": 46,
+    "gerber_opens": 0,
+    "gerber_shorts": 0,
+    "silk_over_mask_overlap_pixels": 0,
+    "gerber_g01_before_first_d01_all_layers": true,
+    "u1_paste_openings": {
+      "total": 16,
+      "split_power_0p28x1p06": 4,
+      "signal_full_0p60x0p25": 4
+    },
+    "u1_min_solder_mask_web_mm": 0.12,
+    "u1_paste_multiset_matches_land_pattern": true,
+    "fiducial_stray_copper_px": 0,
+    "floating_copper_islands": 0,
+    "excellon_pth_round_and_slots": [
+      137,
+      3
+    ],
+    "bom_cpl_smt_parity_count": 75,
+    "independent_gerber_verification_pass": true
+  },
+  "silkscreen": {
+    "text_height_mm": 1.0,
+    "stroke_mm": 0.15,
+    "inter_letter_clear_mm": 0.17,
+    "unlabelled_by_design_pocket_parts": [
+      "C_DVDT",
+      "R_IMON_S",
+      "R_ILM1",
+      "R_ILM2",
+      "C_ITIMER",
+      "R_OV1",
+      "R_OV2A",
+      "R_OV2B",
+      "R_UV2A",
+      "R_PGTH_B2"
+    ],
+    "ref_labels_placed": 65,
+    "labels_omitted": [
+      "R_EN_PU",
+      "R_EN_PD",
+      "R_PGTH_B1",
+      "R_VPAD_ISO",
+      "C_BULK"
+    ],
+    "polarity_marks_clipped": [
+      "J1(dot on other body, omitted)"
+    ]
+  }
+}

@@ -1,0 +1,5 @@
+Comment,Designator,Footprint,MPN,Assembly,Qty
+Mill-Max 7939 Pogo (+),P1,PTH_0.88MM,7939-1-15-20-89-14-11-0,THT_USER,1
+Mill-Max 7939 Pogo (-),P2,PTH_0.88MM,7939-1-15-20-89-14-11-0,THT_USER,1
+18 AWG Silicone Pad (+),W1,PAD_2.8x3.6,18AWG_WIRE_PAD,THT_USER,1
+18 AWG Silicone Pad (-),W2,PAD_2.8x3.6,18AWG_WIRE_PAD,THT_USER,1

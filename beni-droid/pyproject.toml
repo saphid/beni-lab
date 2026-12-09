@@ -1,0 +1,83 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "beni-droid"
+version = "0.1.0"
+description = "Ultra-responsive Star Wars droid voice AI & motion controller for the Beni robot (built on nebi)"
+requires-python = ">=3.11"
+dependencies = [
+    "av>=14.0.0",
+    "bleak>=1.0.0",
+    "fastapi>=0.115.0",
+    "httpx>=0.27.0",
+    "numpy>=1.26.0",
+    "opencv-python-headless>=4.9.0",
+    "pillow>=10.0.0",
+    "pydantic>=2.7.0",
+    "uvicorn[standard]>=0.30.0",
+    "websockets>=13.0",
+    "nebi-lib==0.2.0",
+    "nebi-cockpit==0.3.0",  # exact: camera_frame.StampedVideoStreamHub overrides private methods
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.24.0",
+    "ruff>=0.15",
+]
+
+[project.scripts]
+beni-droid = "beni_droid.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/beni_droid"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"
+# Dump all thread stacks if a single test hangs (helps find stuck background loops).
+faulthandler_timeout = 120
+
+[tool.ruff]
+target-version = "py311"
+line-length = 160
+src = ["src", "tests", "scripts"]
+extend-exclude = ["data"]
+
+[tool.ruff.lint]
+# Tuned for repeat mistakes in this codebase, not style: dead code, silent typos, shadowing,
+# debugging prints, mutable defaults, closures over loop vars, dropped asyncio tasks and
+# blocking calls inside the real-time async loops. Formatting/import order are deliberately off.
+select = [
+    "F",       # pyflakes: unused imports/vars, undefined names, redefinitions
+    "E7",      # bare except (E722), == None/True, ambiguous names
+    "E9",      # syntax / IO errors
+    "B",       # bugbear: mutable defaults, loop-var closures, useless expressions
+    "A",       # shadowing builtins
+    "T20",     # print debugging
+    "PIE",     # duplicate class fields, unnecessary pass/placeholders
+    "PLE",     # pylint errors
+    "PLW",     # pylint warnings (global misuse, loop var overwrite, ...)
+    "ASYNC",   # blocking calls / busy waits inside async functions
+    "RUF006",  # un-referenced asyncio.create_task results can be garbage-collected mid-flight
+    "RUF012",  # mutable class attribute defaults
+    "RUF013",  # implicit Optional
+    "RUF100",  # stale noqa
+    "PGH004",  # blanket noqa
+]
+ignore = [
+    "B905",     # zip(strict=) — arrays here are built pairwise; noise
+    "ASYNC109", # timeout= parameters on async APIs are an intentional API convention here
+    "ASYNC110", # sleep-polling loops are used deliberately for 20 Hz control ticks
+]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.File", "fastapi.Form", "fastapi.Depends", "fastapi.Query"]
+
+[tool.ruff.lint.per-file-ignores]
+# CLI tools print to stdout by design.
+"scripts/**" = ["T201"]
+"src/beni_droid/vloc_builder.py" = ["T201"]  # offline batch map builder CLI

@@ -1,0 +1,418 @@
+{
+  "version": "16.0",
+  "cad_reference": "Mondo Robotics Beni_sits2.stl (590,450 tris) + Official 100mm Off-Road Wheel spec",
+  "bambu_p1s_x1c_bed_audit": {
+    "recommended_bed_orientation": "Rotate 90 deg on Z (246mm width along Bed-X [5..251], 216mm length along Bed-Y [34..250])",
+    "bed_x_range_mm": [
+      5.0,
+      251.0
+    ],
+    "bed_y_range_mm": [
+      34.0,
+      250.0
+    ],
+    "clearance_from_18x28_cutter_zone_mm": 6.0,
+    "clearance_from_y11_purge_hook_mm": 23.0,
+    "cutter_exclusion_overlap": false,
+    "purge_hook_overlap": false,
+    "unrotated_cutter_overlap": false,
+    "stock_bambu_p1s_x1c_pass": true
+  },
+  "derived_datums_mm": {
+    "base_thick": 9.0,
+    "detent_floor_z": 7.0,
+    "pedestal_belly_deck_z": 32.0,
+    "pedestal_foot_shelf_z": 24.8,
+    "reg_boss_tip_z": 43.2,
+    "inner_guide_outer_span_mm": 161.0,
+    "inner_guide_top_z_mm": 18.5,
+    "open_outer_deck_width_mm": 246.0,
+    "ctrl_pod_internal_volume_cm3": 168.9,
+    "ramp_slope_deg": 9.05,
+    "detent_exit_angle_offroad_deg": 16.16,
+    "detent_exit_angle_road_deg": 17.88
+  },
+  "contact_cold_break_stackup": {
+    "pcb_roof_z_mm": 24.86,
+    "pogo_free_projection_above_deck_mm": 2.487,
+    "pogo_barrel_recess_below_deck_mm": 0.51,
+    "gate0_pad_recess_depth_mm": 0.6,
+    "effective_pin_compression_mm": 1.887,
+    "pogo_spare_overtravel_mm": 1.11,
+    "d2f_calibrated_make_max_above_deck_mm": 0.16,
+    "d2f_spare_overtravel_margin_mm": 0.09,
+    "d2f_nom_case_recess_below_deck_mm": 0.34,
+    "d2f_slot_covers_full_op_tolerance": true,
+    "d2f_worst_break_lift_mm": 0.28,
+    "cold_break_vertical_pin_margin_mm": 1.607,
+    "cold_break_360deg_worst_tilt_ratio": 1.452,
+    "cold_break_360deg_worst_tilt_deg": 321,
+    "cold_break_360deg_worst_pin_lift_at_break_mm": 0.407,
+    "cold_break_360deg_tilt_pin_margin_raw_mm": 1.480467152939607,
+    "cold_break_360deg_tilt_pin_margin_mm": 1.48,
+    "cold_break_360deg_time_at_0p5mps_ms": 2.96,
+    "pin_coords_xy_mm": [
+      [
+        14.05,
+        -20.0
+      ],
+      [
+        14.05,
+        20.0
+      ]
+    ],
+    "sw_plunger_coords_xy_mm": [
+      [
+        -11.3,
+        -24.0
+      ],
+      [
+        27.4,
+        24.0
+      ]
+    ],
+    "reg_boss_center_xy_mm": [
+      17.85,
+      0.0
+    ],
+    "reg_boss_base_lx_wy_mm": [
+      24.7,
+      14.1
+    ],
+    "reg_boss_top_lx_wy_mm": [
+      7.5,
+      3.2
+    ],
+    "reg_boss_height_above_deck_mm": 11.2,
+    "reg_boss_capture_xy_mm": [
+      9.38,
+      6.15
+    ]
+  },
+  "parts": {
+    "beni_dock_v16_base.stl": {
+      "reference_only": false,
+      "triangles": 6628,
+      "size_mm": [
+        216.0,
+        246.0,
+        24.0
+      ],
+      "bounds_z_mm": [
+        0.0,
+        24.0
+      ],
+      "volume_cm3": 492.91,
+      "est_petg_g": 271.1,
+      "geometric_fits_256mm_bed": true,
+      "reloaded_watertight": true,
+      "reloaded_winding_consistent": true,
+      "reloaded_non_manifold_edges": 0,
+      "reloaded_components": 1,
+      "reloaded_z_min_mm": 0.0
+    },
+    "beni_dock_v16_pedestal.stl": {
+      "reference_only": false,
+      "triangles": 2512,
+      "size_mm": [
+        104.0,
+        78.0,
+        26.0
+      ],
+      "bounds_z_mm": [
+        0.0,
+        26.0
+      ],
+      "volume_cm3": 84.04,
+      "est_petg_g": 46.2,
+      "geometric_fits_256mm_bed": true,
+      "reloaded_watertight": true,
+      "reloaded_winding_consistent": true,
+      "reloaded_non_manifold_edges": 0,
+      "reloaded_components": 1,
+      "reloaded_z_min_mm": 0.0
+    },
+    "beni_dock_v16_pogo_cartridge.stl": {
+      "reference_only": false,
+      "triangles": 4260,
+      "size_mm": [
+        66.5,
+        62.0,
+        22.4
+      ],
+      "bounds_z_mm": [
+        0.0,
+        22.4
+      ],
+      "volume_cm3": 32.09,
+      "est_petg_g": 17.6,
+      "geometric_fits_256mm_bed": true,
+      "reloaded_watertight": true,
+      "reloaded_winding_consistent": true,
+      "reloaded_non_manifold_edges": 0,
+      "reloaded_components": 1,
+      "reloaded_z_min_mm": 0.0
+    },
+    "beni_dock_v16_pcb_retainer.stl": {
+      "reference_only": false,
+      "triangles": 488,
+      "size_mm": [
+        20.4,
+        48.0,
+        5.61
+      ],
+      "bounds_z_mm": [
+        0.0,
+        5.61
+      ],
+      "volume_cm3": 1.06,
+      "est_petg_g": 0.6,
+      "geometric_fits_256mm_bed": true,
+      "reloaded_watertight": true,
+      "reloaded_winding_consistent": true,
+      "reloaded_non_manifold_edges": 0,
+      "reloaded_components": 1,
+      "reloaded_z_min_mm": 0.0
+    },
+    "beni_dock_v16_ctrl_box.stl": {
+      "reference_only": false,
+      "triangles": 3750,
+      "size_mm": [
+        108.0,
+        78.0,
+        28.0
+      ],
+      "bounds_z_mm": [
+        0.0,
+        28.0
+      ],
+      "volume_cm3": 53.15,
+      "est_petg_g": 29.2,
+      "geometric_fits_256mm_bed": true,
+      "reloaded_watertight": true,
+      "reloaded_winding_consistent": true,
+      "reloaded_non_manifold_edges": 0,
+      "reloaded_components": 1,
+      "reloaded_z_min_mm": 0.0
+    },
+    "beni_dock_v16_ctrl_lid.stl": {
+      "reference_only": false,
+      "triangles": 992,
+      "size_mm": [
+        108.0,
+        78.0,
+        3.0
+      ],
+      "bounds_z_mm": [
+        0.0,
+        3.0
+      ],
+      "volume_cm3": 23.5,
+      "est_petg_g": 12.9,
+      "geometric_fits_256mm_bed": true,
+      "reloaded_watertight": true,
+      "reloaded_winding_consistent": true,
+      "reloaded_non_manifold_edges": 0,
+      "reloaded_components": 1,
+      "reloaded_z_min_mm": 0.0
+    },
+    "beni_dock_v16_fit_coupon.stl": {
+      "reference_only": false,
+      "triangles": 2748,
+      "size_mm": [
+        46.0,
+        32.0,
+        11.2
+      ],
+      "bounds_z_mm": [
+        0.0,
+        11.2
+      ],
+      "volume_cm3": 14.59,
+      "est_petg_g": 8.0,
+      "geometric_fits_256mm_bed": true,
+      "reloaded_watertight": true,
+      "reloaded_winding_consistent": true,
+      "reloaded_non_manifold_edges": 0,
+      "reloaded_components": 1,
+      "reloaded_z_min_mm": 0.0
+    },
+    "beni_dock_v16_full_assembly.stl": {
+      "reference_only": true,
+      "triangles": 13882,
+      "size_mm": [
+        216.0,
+        246.0,
+        43.2
+      ],
+      "bounds_z_mm": [
+        0.0,
+        43.2
+      ],
+      "volume_cm3": 610.1,
+      "est_petg_g": 335.6,
+      "geometric_fits_256mm_bed": true,
+      "reloaded_watertight": true,
+      "reloaded_winding_consistent": true,
+      "reloaded_non_manifold_edges": 0,
+      "reloaded_components": 2,
+      "reloaded_z_min_mm": 0.0
+    }
+  },
+  "pairwise_interference_cm3": {
+    "base_vs_pedestal": -0.0,
+    "pedestal_vs_cartridge": 0.0,
+    "pedestal_vs_pcb_retainer": 0.0,
+    "cartridge_vs_pcb_retainer": 0.0
+  },
+  "hardware_envelope_3d_audits_mm3": {
+    "millmax_7939_pins_vs_cartridge_mm3": 0.0,
+    "millmax_7939_pins_vs_pcb_retainer_mm3": 0.0,
+    "chock_sw_full_xz_worst_case_vs_base_bay_mm3": 0.0,
+    "belly_d2f_all3_terminals_vs_cartridge_mm3": 0.0,
+    "belly_d2f_all3_terminals_vs_pedestal_mm3": 0.0
+  },
+  "raycast_audits": {
+    "detent_solid_webs_at_y82_96_114_mm": [
+      7.06,
+      7.06,
+      7.06
+    ],
+    "cable_port_pierced_clear": true,
+    "zip_tie_slots_open_above_and_below": true,
+    "pedestal_m3_boss_walls_solid": true,
+    "pedestal_bolts_clear_of_chock_wire_channels": true,
+    "belly_m2_screw_heads_unobstructed_on_bench": true,
+    "belly_m2_inner_and_outer_clamp_webs_mm": [
+      2.0,
+      2.3
+    ],
+    "chock_m2_coaxial_access_clear": true,
+    "chock_wheel_seat_switch_stackup": {
+      "switch_model": "Omron D2F-01L2 (en-d2f.pdf p.5; \u00d84.8x2.8mm roller, exact A-datum Z_A=21.85mm, X_M2=56.80..62.20mm -> 100% OP=[11.0, 15.0]mm + OT>=0.55mm & >=3.30mm 2D Euclidean rigid clear under \u00b10.40mm tol!)",
+      "offroad_tire_x_at_wc_top_mm": 46.883,
+      "road_tire_x_at_wc_top_mm": 46.975,
+      "worst_case_forward_case_front_x_mm": 51.4,
+      "worst_case_case_to_either_tire_horizontal_x_clearance_mm": 4.425,
+      "worst_case_case_to_offroad_tire_2d_euclidean_clearance_mm": 3.302,
+      "worst_case_case_to_road_tire_2d_euclidean_clearance_mm": 3.494,
+      "worst_case_case_to_either_tire_clearance_mm": 3.302,
+      "omron_exact_a_datum_z_mm": 21.85,
+      "offroad_tire_x_at_a_datum_z_mm": 46.799,
+      "road_tire_x_at_a_datum_z_mm": 46.938,
+      "slot_dist_to_offroad_mm_range": [
+        10.001,
+        15.401
+      ],
+      "slot_dist_to_road_mm_range": [
+        9.862,
+        15.262
+      ],
+      "worst_case_low_op_11p00mm_overtravel_offroad_mm": 0.999,
+      "worst_case_low_op_11p00mm_overtravel_road_mm": 1.138,
+      "worst_case_za_minus_0p40mm_op_11p00mm_ot_offroad_mm": 0.6,
+      "worst_case_za_minus_0p40mm_op_11p00mm_ot_road_mm": 0.802,
+      "circle_on_circle_4p8mm_roller_slot_dist_offroad_mm_range": [
+        9.098,
+        14.498
+      ],
+      "circle_on_circle_4p8mm_roller_slot_dist_road_mm_range": [
+        9.203,
+        14.603
+      ],
+      "nominal_op_13p0mm_max_overtravel_offroad_mm": 3.0,
+      "nominal_op_13p0mm_max_overtravel_road_mm": 3.14,
+      "covers_op_with_0p55mm_ot_range_mm": [
+        10.551,
+        15.262
+      ],
+      "covers_full_omron_op_11p0_to_15p0_with_ot_min": true,
+      "raycast_chock_head_clamp_webs_mm": [
+        2.4,
+        2.4
+      ],
+      "raycast_chock_nut_clamp_webs_mm": [
+        2.4,
+        2.4
+      ],
+      "coaxial_outer_driver_access_clear": true
+    },
+    "pedestal_cartridge_flat_shelf_z_mm": 20.8,
+    "pedestal_tab_seat_z_mm": 20.8,
+    "cartridge_deck_flush_error_mm": 0.0,
+    "reg_boss_tip_z_error_mm": 0.0
+  },
+  "universal_inner_guide_and_factory_cad_audits": {
+    "factory_cad_manifold_info": {
+      "source_stl": "ref/makerworld/Beni_sits2.stl",
+      "status": "Error.NoError",
+      "triangles": 590448,
+      "volume_cm3": 1981.44,
+      "unmodified_factory_cad": true
+    },
+    "beni_seated_bounds_x_mm": [
+      -87.01,
+      86.85
+    ],
+    "beni_seated_feet_bottom_z_mm": 26.05,
+    "rubber_feet_clearance_above_tier2_mm": 1.25,
+    "rear_bridge_clearance_above_tier2_mm": 3.2,
+    "rear_bumper_clearance_seated_mm": 1.65,
+    "standing_road_motor_housing_clearance_above_inner_curb_mm": 3.79,
+    "seated_shin_clearance_above_inner_curb_mm": 22.36,
+    "road_tire_unguided_lateral_play_mm": 2.94,
+    "inner_v_wedge_capture_lateral_mm": 69.5,
+    "inner_v_wedge_flare_angle_deg": 38.5,
+    "both_switches_on_unobstructed_flat_belly": true,
+    "belly_d2f_nom_case_vs_beni_sits2_mm3": 0.0,
+    "road_tire_plus_motor_hub_csg_mm3": {
+      "road_seated_dy-0.9_yaw0_mm3": 0.0,
+      "road_seated_dy+0.0_yaw0_mm3": 0.0,
+      "road_seated_dy+0.9_yaw0_mm3": 0.0,
+      "road_pocket_yaw-1.0deg_mm3": 0.0,
+      "road_pocket_yaw+1.0deg_mm3": 0.0,
+      "road_ramp_mid_dy0_mm3": 0.0,
+      "road_ramp_offcenter_dy+25mm_mm3": 0.0
+    },
+    "road_tire_vs_chock_sw_mm3": {
+      "road_seated_dy-0.9_yaw0_mm3": 0.0,
+      "road_seated_dy+0.0_yaw0_mm3": 0.0,
+      "road_seated_dy+0.9_yaw0_mm3": 0.0,
+      "road_pocket_yaw-1.0deg_mm3": 0.0,
+      "road_pocket_yaw+1.0deg_mm3": 0.0,
+      "road_ramp_mid_dy0_mm3": 0.0,
+      "road_ramp_offcenter_dy+25mm_mm3": 0.0
+    },
+    "offroad_41mm_tire_plus_motor_hub_csg_mm3": {
+      "offroad_seated_dy-0.9_yaw0_mm3": 0.0,
+      "offroad_seated_dy+0.0_yaw0_mm3": 0.0,
+      "offroad_seated_dy+0.9_yaw0_mm3": 0.0,
+      "offroad_pocket_yaw-1.0deg_mm3": 0.0,
+      "offroad_pocket_yaw+1.0deg_mm3": 0.0,
+      "offroad_ramp_mid_dy0_mm3": 0.0,
+      "offroad_ramp_entry_dy+25mm_mm3": 0.0,
+      "offroad_ramp_mid_dy+22mm_mm3": 0.0
+    },
+    "offroad_tire_vs_chock_sw_mm3": {
+      "offroad_seated_dy-0.9_yaw0_mm3": 0.0,
+      "offroad_seated_dy+0.0_yaw0_mm3": 0.0,
+      "offroad_seated_dy+0.9_yaw0_mm3": 0.0,
+      "offroad_pocket_yaw-1.0deg_mm3": 0.0,
+      "offroad_pocket_yaw+1.0deg_mm3": 0.0,
+      "offroad_ramp_mid_dy0_mm3": 0.0,
+      "offroad_ramp_entry_dy+25mm_mm3": 0.0,
+      "offroad_ramp_mid_dy+22mm_mm3": 0.0
+    },
+    "factory_beni_sits2_590k_csg_3d_overlap_mm3": {
+      "seated_nominal_mm3": 0.0,
+      "seated_dx-0.35_mm3": 0.0,
+      "seated_dx+0.35_mm3": 0.0,
+      "seated_dy-0.35_mm3": 0.0,
+      "seated_dy+0.35_mm3": 0.0,
+      "seated_yaw-1.0deg_mm3": 0.0,
+      "seated_yaw+1.0deg_mm3": 0.0,
+      "approach_z+12.0mm_dy-3.5_yaw-3.5deg_mm3": 0.0,
+      "approach_z+12.0mm_dy+3.5_yaw+3.5deg_mm3": 0.0
+    }
+  }
+}

@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Beni Live House Map · 3D Metric Room Tracker &amp; Tap-to-Navigate</title>
+<style>
+  :root {
+    --bg: #0a0f1a;
+    --card: #11192a;
+    --card-2: #17233a;
+    --border: rgba(148,163,184,0.22);
+    --fg: #f1f5f9;
+    --muted: #94a3b8;
+    --primary: #3b82f6;
+    --cyan: #06b6d4;
+    --success: #22c55e;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --info: #38bdf8;
+    --accent: #818cf8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 13px;
+    line-height: 1.45;
+    padding: 12px 14px;
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+  .header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 8px; margin-bottom: 10px;
+  }
+  .title { font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: 999px; font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: rgba(148,163,184,0.12); border: 1px solid var(--border);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .dot.live { background: var(--success); box-shadow: 0 0 8px var(--success); }
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px;
+  }
+  button {
+    cursor: pointer; border: 1px solid var(--border); background: var(--card);
+    color: var(--fg); border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 600;
+    transition: all 0.14s ease;
+  }
+  button:hover { border-color: rgba(148,163,184,0.45); background: var(--card-2); }
+  button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  button.cyan { background: rgba(6,182,212,0.16); border-color: var(--cyan); color: #67e8f9; }
+  button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+  button.active { background: rgba(59,130,246,0.28); border-color: var(--primary); color: #fff; }
+  .spacer { flex: 1; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr); gap: 12px; align-items: start; }
+  .grid > * { min-width: 0; }
+  @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+  }
+  .card-h {
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .nav-banner {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 12px; border-radius: 10px; margin-bottom: 10px;
+    background: rgba(6,182,212,0.10); border: 1px solid rgba(6,182,212,0.32); font-size: 12px;
+  }
+  .nav-banner.active { background: rgba(34,197,94,0.14); border-color: rgba(34,197,94,0.45); }
+  .nav-banner.error { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.45); }
+  .view-tabs { display: flex; gap: 5px; }
+  .view-tabs button { padding: 4px 9px; font-size: 11px; }
+  .canvas-wrap {
+    position: relative;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #070b14;
+    border: 1px solid rgba(148,163,184,0.20);
+  }
+  canvas#room-canvas {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    display: block;
+    user-select: none;
+    touch-action: none;
+  }
+  canvas#room-canvas.tap-mode { cursor: crosshair; }
+  canvas#room-canvas.orbit-mode { cursor: grab; }
+  canvas#room-canvas.orbit-mode:active { cursor: grabbing; }
+  .canvas-hud {
+    position: absolute; left: 10px; bottom: 10px; right: 10px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    pointer-events: none;
+  }
+  .hud-chip {
+    background: rgba(10,15,26,0.82); backdrop-filter: blur(4px);
+    border: 1px solid rgba(148,163,184,0.26); border-radius: 7px;
+    padding: 4px 8px; font-size: 11px; font-family: ui-monospace, monospace; color: var(--fg);
+  }
+  svg.plan { width: 100%; height: auto; display: block; user-select: none; cursor: crosshair; }
+  .room-title { font-size: 11px; font-weight: 700; fill: var(--fg); pointer-events: none; }
+  .room-dim { font-size: 9px; fill: var(--muted); font-family: ui-monospace, monospace; pointer-events: none; }
+  .wall-ext { stroke: #e2e8f0; stroke-width: 4.5; fill: none; pointer-events: none; }
+  .wall-int { stroke: #cbd5e1; stroke-width: 2.4; fill: none; opacity: 0.85; pointer-events: none; }
+  .window-bar { stroke: var(--info); stroke-width: 4.5; pointer-events: none; }
+  .quick-rooms { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .quick-rooms button { padding: 4px 8px; font-size: 11px; font-weight: 500; border-radius: 6px; }
+  .fpv-box {
+    position: relative; border-radius: 10px; overflow: hidden;
+    background: #060a12; border: 1px solid var(--border); aspect-ratio: 4 / 3;
+  }
+  .fpv-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .fpv-overlay {
+    position: absolute; left: 8px; bottom: 8px; right: 8px;
+    display: flex; justify-content: space-between; align-items: center;
+    background: rgba(11,16,27,0.78); backdrop-filter: blur(4px);
+    padding: 4px 8px; border-radius: 6px; font-size: 11px; font-family: ui-monospace, monospace;
+  }
+  .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+  .metric {
+    background: rgba(148,163,184,0.08); border: 1px solid rgba(148,163,184,0.14);
+    border-radius: 8px; padding: 6px 8px;
+  }
+  .metric .k { font-size: 10px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.04em; }
+  .metric .v { font-size: 12.5px; font-weight: 700; font-family: ui-monospace, monospace; margin-top: 1px; }
+  .list { display: flex; flex-direction: column; gap: 6px; max-height: 210px; overflow-y: auto; }
+  .item {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    padding: 6px 8px; border-radius: 8px; background: rgba(148,163,184,0.08); font-size: 11.5px;
+  }
+  .tag {
+    font-family: ui-monospace, monospace; font-size: 9.5px; font-weight: 700;
+    padding: 2px 6px; border-radius: 4px; white-space: nowrap;
+  }
+  .tag.high, .tag.closed { background: var(--danger); color: #fff; }
+  .tag.medium, .tag.obstructed, .tag.dynamic { background: var(--warning); color: #111827; }
+  .tag.low, .tag.open { background: var(--success); color: #052e16; }
+  .tag.patrol { background: var(--accent); color: #fff; }
+  .sub { font-size: 11px; color: var(--muted); }
+  .tabs { display: flex; gap: 5px; margin-bottom: 8px; flex-wrap: wrap; }
+  .tabs button { padding: 4px 8px; font-size: 11px; }
+  ul.clean { padding-left: 16px; display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; }
+  a.nav { color: var(--info); text-decoration: none; font-size: 12px; font-weight: 500; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">
+      <span>Beni Live House Map</span>
+      <a class="nav" href="/live">Live</a>
+      <a class="nav" href="/trackpad">Trackpad</a>
+      <a class="nav" href="/">Studio</a>
+    </div>
+    <div class="pills">
+      <span class="pill" id="p-ws"><span class="dot" style="background:var(--warning)"></span>Connecting…</span>
+      <span class="pill" id="p-room"><span class="dot" style="background:var(--cyan)"></span>Room: …</span>
+      <span class="pill" id="p-pose">6-DoF: (0.00, 0.00, 0.24m) 0°</span>
+      <span class="pill" id="p-pnp">PnP: --</span>
+      <span class="pill" id="p-posture">Offline</span>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="danger" id="btn-stop">STOP Beni</button>
+    <button id="btn-stand">Stand Up</button>
+    <button id="btn-sit">Sit / Fold</button>
+    <button class="cyan" id="btn-reloc">6-DoF Relocalize Now</button>
+    <span class="spacer"></span>
+    <button id="btn-map-mission">Map Mission: OFF</button>
+    <button class="primary" id="btn-survey">Survey Now</button>
+    <button id="btn-patrol">Auto Patrol: OFF</button>
+  </div>
+
+  <div class="nav-banner" id="nav-banner">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <span class="tag low" id="nav-phase" style="letter-spacing:.04em;">IDLE</span>
+      <span id="nav-text"><strong>Tap anywhere on the 3D metric floor</strong> to send Beni there (real-time 20 Hz closed-loop 6-DoF navigation).</span>
+    </div>
+    <span class="sub" id="nav-meta" style="font-family:ui-monospace,monospace">Idle</span>
+  </div>
+  <div id="nav-log-strip" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:6px 12px;margin-bottom:10px;border-radius:8px;border:1px solid var(--border);background:rgba(15,23,42,0.55);font-size:11px;font-family:ui-monospace,monospace;color:var(--muted);">
+    <span style="color:var(--cyan);font-weight:700;">LIVE INTENT:</span>
+    <span id="nav-events-inline">Waiting for tap target or auto-patrol…</span>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-h">
+        <span>3D Metric Room Tracker · DINOv2 + DISK + LightGlue + PnP-RANSAC</span>
+        <div class="view-tabs">
+          <button class="active" id="v-topdown" onclick="setViewMode('topdown')">Plan + 3D Cloud</button>
+          <button id="v-blueprint" onclick="setViewMode('blueprint')">Clean Blueprint</button>
+          <button id="v-orbit" onclick="setViewMode('orbit')">3D Orbit View</button>
+        </div>
+      </div>
+
+      <!-- 3D Metric Point Cloud Canvas (Top-Down Metric Floor + Interactive 3D Orbit!) -->
+      <div class="canvas-wrap" id="wrap-3d">
+        <canvas id="room-canvas" class="tap-mode" width="880" height="660"></canvas>
+        <div class="canvas-hud">
+          <span class="hud-chip" id="hud-left">Loading 3D room point cloud…</span>
+          <span class="hud-chip" id="hud-right">Right-handed metric (X East, Y North, Z Up)</span>
+        </div>
+      </div>
+
+      <div class="quick-rooms">
+        <span class="sub" style="align-self:center;margin-right:4px;">Quick Go (Frame A):</span>
+        <button onclick="sendNavigate({x_m: 0.0, y_m: 0.0, label: 'Room Center'})">Room Center (0,0)</button>
+        <button onclick="sendNavigate({x_m: 0.0, y_m: -1.0, label: 'Living Room South'})">Living Room South</button>
+        <button onclick="sendNavigate({x_m: -1.0, y_m: 0.2, label: 'TV Side'})">TV Side</button>
+        <button onclick="sendNavigate({x_m: 1.0, y_m: 0.2, label: 'Couch Side'})">Couch Side</button>
+        <button onclick="sendNavigate({x_m: 0.8, y_m: 1.3, label: 'Dining Nook'})">Dining Nook</button>
+      </div>
+    </div>
+
+    <!-- Right Column: Live FPV View + 6-DoF EKF Diagnostics & World Tabs -->
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      <div class="card">
+        <div class="card-h">
+          <span>Beni Live FPV View</span>
+          <span id="fpv-fps" class="sub" style="font-family:ui-monospace,monospace">-- fps</span>
+        </div>
+        <div class="fpv-box">
+          <img id="fpv-img" src="/api/video.mjpg" alt="Beni live FPV camera" onerror="this.dataset.fallback='1';this.src='/api/frame.jpg?t='+Date.now();" />
+          <div class="fpv-overlay">
+            <span id="fpv-room-lbl">Living Room</span>
+            <span id="fpv-conf-lbl">6-DoF PnP</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="tabs">
+          <button class="active" id="tab-ekf" onclick="setSideTab('ekf')">6-DoF EKF</button>
+          <button id="tab-plan" onclick="setSideTab('plan')">Floor Plan (<span id="plan-count-lbl">0</span>)</button>
+          <button id="tab-room" onclick="setSideTab('room')">Room</button>
+          <button id="tab-clutter" onclick="setSideTab('clutter')">Clutter (<span id="clutter-count-lbl">0</span>)</button>
+          <button id="tab-doors" onclick="setSideTab('doors')">Doors (<span id="door-count-lbl">0</span>)</button>
+        </div>
+
+        <div id="pane-ekf">
+          <div class="metric-grid">
+            <div class="metric"><div class="k">3D Position (m)</div><div class="v" id="m-xyz">--</div></div>
+            <div class="metric"><div class="k">Heading / Attitude</div><div class="v" id="m-rpy">--</div></div>
+            <div class="metric"><div class="k">PnP Geometric Inliers</div><div class="v" id="m-inliers">--</div></div>
+            <div class="metric"><div class="k">EKF Uncertainty (1σ)</div><div class="v" id="m-sigma">--</div></div>
+            <div class="metric"><div class="k">Stationary Lock / Jumps</div><div class="v" id="m-lock">--</div></div>
+            <div class="metric"><div class="k">Wheel Odometry</div><div class="v" id="m-odom">--</div></div>
+          </div>
+          <div class="sub" id="m-scene">Waiting for live 6-DoF localization…</div>
+        </div>
+
+        <div id="pane-plan" style="display:none">
+          <div class="metric-grid">
+            <div class="metric"><div class="k">Mission Status</div><div class="v" id="fp-mission-st">--</div></div>
+            <div class="metric"><div class="k">Layers (W/D/F/Fu)</div><div class="v" id="fp-layer-counts">0 / 0 / 0 / 0</div></div>
+          </div>
+          <div class="sub" id="fp-mission-note" style="margin-bottom:8px;">Waiting for floor plan data…</div>
+          <div class="list" id="fp-summary-list"></div>
+        </div>
+
+        <div id="pane-room" style="display:none">
+          <div class="card-h" style="margin-bottom:4px"><span id="ins-title">Living Room</span><span id="ins-meta" style="font-weight:400"></span></div>
+          <ul class="clean" id="ins-furn"></ul>
+        </div>
+
+        <div id="pane-clutter" style="display:none"><div class="list" id="clutter-list"></div></div>
+        <div id="pane-doors" style="display:none"><div class="list" id="door-list"></div></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+let STATE = null;
+let LAST_LOC = null;
+let LAST_NAV = null;
+let MAP3D = null;
+let FLOORPLAN_SEMANTIC = null;
+let PTS_XYZ = null; // Float32Array [N*3]
+let PTS_RGB = null; // Uint8Array [N*3]
+let VIEW_MODE = "topdown"; // "topdown" | "blueprint" | "orbit"
+
+const FLOOR_COLORS = {
+  dark_carpet: { fill: "rgba(99,102,241,0.18)", stroke: "rgba(129,140,248,0.48)", label: "Carpet" },
+  grey_rug: { fill: "rgba(148,163,184,0.22)", stroke: "rgba(203,213,225,0.55)", label: "Rug" },
+  timber: { fill: "rgba(217,119,6,0.20)", stroke: "rgba(245,158,11,0.55)", label: "Timber" },
+  cream_tile: { fill: "rgba(250,204,21,0.16)", stroke: "rgba(253,224,71,0.48)", label: "Cream Tile" },
+  tile: { fill: "rgba(56,189,248,0.16)", stroke: "rgba(56,189,248,0.48)", label: "Tile" },
+  mat: { fill: "rgba(45,212,191,0.18)", stroke: "rgba(45,212,191,0.52)", label: "Mat" },
+  other: { fill: "rgba(148,163,184,0.12)", stroke: "rgba(148,163,184,0.35)", label: "Floor" },
+};
+
+const FURN_COLORS = {
+  sofa: "#6366f1",
+  table: "#f59e0b",
+  chair: "#fbbf24",
+  shelf: "#a855f7",
+  cupboard: "#d97706",
+  tv: "#38bdf8",
+  appliance: "#14b8a6",
+  bed: "#ec4899",
+  desk: "#fb923c",
+  fixture: "#94a3b8",
+};
+
+// Top-down metric transform cache (for exact click -> (x_m, y_m))
+let TD_VIEW = { cx: 0, cy: 0, scale: 100, w: 880, h: 660 };
+// 3D Orbit camera state
+let ORBIT = { az: -0.75, el: 0.58, dist: 6.2, dragging: false, lx: 0, ly: 0 };
+
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+function setViewMode(mode) {
+  VIEW_MODE = mode;
+  for (const m of ["topdown", "blueprint", "orbit"]) {
+    const el = document.getElementById("v-" + m);
+    if (el) el.classList.toggle("active", m === mode);
+  }
+  const cv = document.getElementById("room-canvas");
+  cv.classList.toggle("tap-mode", mode !== "orbit");
+  cv.classList.toggle("orbit-mode", mode === "orbit");
+  document.getElementById("hud-right").textContent =
+    mode === "orbit"
+      ? "Drag to orbit 3D room · Scroll to zoom · Green = live PnP inliers"
+      : (mode === "blueprint"
+        ? "Clean architectural blueprint (walls, doors, floors, furniture) · Tap to navigate"
+        : "Tap any point on floor to navigate · +X East, +Y North");
+  draw3DCanvas();
+}
+
+function setSideTab(tab) {
+  for (const k of ["ekf", "plan", "room", "clutter", "doors"]) {
+    document.getElementById("tab-" + k).classList.toggle("active", k === tab);
+    document.getElementById("pane-" + k).style.display = k === tab ? "" : "none";
+  }
+}
+
+function worldToTopDownPx(xm, ym) {
+  const dx = xm - TD_VIEW.cx;
+  const dy = ym - TD_VIEW.cy;
+  const rx = dx * TD_VIEW.cosR - dy * TD_VIEW.sinR;
+  const ry = dx * TD_VIEW.sinR + dy * TD_VIEW.cosR;
+  const px = TD_VIEW.w * 0.5 + rx * TD_VIEW.scale;
+  const py = TD_VIEW.h * 0.5 - ry * TD_VIEW.scale; // +ry UP on canvas
+  return [px, py];
+}
+
+function topDownPxToWorld(px, py) {
+  const rx = (px - TD_VIEW.w * 0.5) / TD_VIEW.scale;
+  const ry = -(py - TD_VIEW.h * 0.5) / TD_VIEW.scale;
+  const dx = rx * TD_VIEW.cosR + ry * TD_VIEW.sinR;
+  const dy = -rx * TD_VIEW.sinR + ry * TD_VIEW.cosR;
+  return [TD_VIEW.cx + dx, TD_VIEW.cy + dy];
+}
+
+function drawTopDown(ctx, W, H) {
+  ctx.fillStyle = "#070b14";
+  ctx.fillRect(0, 0, W, H);
+  if (!MAP3D || !PTS_XYZ) {
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "14px ui-monospace, monospace";
+    ctx.fillText("Loading 3D metric room point cloud…", 24, 40);
+    return;
+  }
+
+  const bmin = MAP3D.bounds_min_m || [-2.5, -2.5, 0];
+  const bmax = MAP3D.bounds_max_m || [2.5, 2.5, 2.2];
+  const axisDeg = Number((FLOORPLAN_SEMANTIC && FLOORPLAN_SEMANTIC.house_axis_deg) || 0);
+  const rotDeg = axisDeg ? (90.0 - axisDeg) : 0.0;
+  const rotRad = (rotDeg * Math.PI) / 180.0;
+  const cosR = Math.cos(rotRad), sinR = Math.sin(rotRad);
+
+  const cx = 0.5 * (bmin[0] + bmax[0]);
+  const cy = 0.5 * (bmin[1] + bmax[1]);
+  const spanX = Math.max(2.0, bmax[0] - bmin[0]);
+  const spanY = Math.max(2.0, bmax[1] - bmin[1]);
+  const pad = 54;
+  const scale = Math.min((W - 2 * pad) / spanX, (H - 2 * pad) / spanY);
+  TD_VIEW = { cx, cy, scale, w: W, h: H, rotRad, cosR, sinR };
+
+  // 0.5m House-Aligned Metric Grid
+  ctx.strokeStyle = "rgba(148,163,184,0.11)";
+  ctx.lineWidth = 1;
+  const stepPx = 0.5 * scale;
+  ctx.beginPath();
+  for (let px = (W * 0.5) % stepPx; px <= W; px += stepPx) {
+    ctx.moveTo(px, 0); ctx.lineTo(px, H);
+  }
+  for (let py = (H * 0.5) % stepPx; py <= H; py += stepPx) {
+    ctx.moveTo(0, py); ctx.lineTo(W, py);
+  }
+  ctx.stroke();
+
+  // Origin axes (+X East, +Y North in Frame A)
+  const [ox, oy] = worldToTopDownPx(0, 0);
+  ctx.strokeStyle = "rgba(148,163,184,0.28)";
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(ox - 16, oy); ctx.lineTo(ox + 16, oy);
+  ctx.moveTo(ox, oy - 16); ctx.lineTo(ox, oy + 16);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Render colored 3D room point cloud (hidden in Clean Blueprint mode!)
+  if (VIEW_MODE !== "blueprint") {
+    const n = PTS_XYZ.length / 3;
+    for (let i = 0; i < n; i++) {
+      const x = PTS_XYZ[i * 3];
+      const y = PTS_XYZ[i * 3 + 1];
+      const z = PTS_XYZ[i * 3 + 2];
+      const [px, py] = worldToTopDownPx(x, y);
+      if (px < 0 || px >= W || py < 0 || py >= H) continue;
+      const dim = z < 0.20 ? 0.42 : (z > 2.15 ? 0.32 : 0.88);
+      const r = Math.min(255, Math.round(PTS_RGB[i * 3] * dim));
+      const g = Math.min(255, Math.round(PTS_RGB[i * 3 + 1] * dim));
+      const b = Math.min(255, Math.round(PTS_RGB[i * 3 + 2] * dim));
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      const sz = (z >= 0.25 && z <= 1.95) ? 2.2 : 1.5;
+      ctx.fillRect(px, py, sz, sz);
+    }
+  }
+
+  // Architectural Floor Plan Layers (Floor Zones -> Furniture -> Walls -> Windows -> Doors)
+  if (FLOORPLAN_SEMANTIC) {
+    // 1. Floor surface material zones
+    for (const fz of (FLOORPLAN_SEMANTIC.floor_zones || [])) {
+      const [fx, fy] = worldToTopDownPx(Number(fz.x_m || 0), Number(fz.y_m || 0));
+      const rPx = Math.max(18, Number(fz.radius_m || 0.75) * scale);
+      const sty = FLOOR_COLORS[fz.material] || FLOOR_COLORS.other;
+      ctx.fillStyle = sty.fill;
+      ctx.strokeStyle = sty.stroke;
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.arc(fx, fy, rPx, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = sty.stroke;
+      ctx.font = "600 9.5px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(sty.label.toUpperCase(), fx, fy + 3);
+      ctx.textAlign = "left";
+    }
+
+    // 2. Manhattan-aligned furniture footprints
+    for (const fn of (FLOORPLAN_SEMANTIC.furniture || [])) {
+      const [fx, fy] = worldToTopDownPx(Number(fn.x_m || 0), Number(fn.y_m || 0));
+      const bw = Math.max(16, Number(fn.w_m || 0.8) * scale);
+      const bd = Math.max(12, Number(fn.d_m || 0.5) * scale);
+      const yawRad = -(Number(fn.yaw_deg || 0) * Math.PI) / 180.0 - TD_VIEW.rotRad;
+      const col = FURN_COLORS[fn.category] || FURN_COLORS.fixture;
+      ctx.save();
+      ctx.translate(fx, fy);
+      ctx.rotate(yawRad);
+      ctx.fillStyle = col + "33";
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.8;
+      ctx.fillRect(-bw * 0.5, -bd * 0.5, bw, bd);
+      ctx.strokeRect(-bw * 0.5, -bd * 0.5, bw, bd);
+      ctx.restore();
+      ctx.fillStyle = "#f1f5f9";
+      ctx.font = "600 9.5px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(String(fn.name || fn.category || "").slice(0, 18), fx, fy + 3);
+      ctx.textAlign = "left";
+    }
+
+    // 3. Orthogonal Manhattan architectural walls (exterior bold, interior partition crisper)
+    const walls = FLOORPLAN_SEMANTIC.walls || [];
+    if (walls.length) {
+      ctx.lineCap = "square";
+      for (const w of walls) {
+        const [x1, y1] = worldToTopDownPx(Number(w.x1_m), Number(w.y1_m));
+        const [x2, y2] = worldToTopDownPx(Number(w.x2_m), Number(w.y2_m));
+        const isExt = w.kind === "exterior";
+        ctx.strokeStyle = "rgba(2,6,23,0.88)";
+        ctx.lineWidth = isExt ? (VIEW_MODE === "blueprint" ? 9.5 : 7.5) : (VIEW_MODE === "blueprint" ? 7.0 : 5.5);
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        ctx.strokeStyle = isExt ? "#f8fafc" : "#cbd5e1";
+        ctx.lineWidth = isExt ? (VIEW_MODE === "blueprint" ? 5.2 : 4.0) : (VIEW_MODE === "blueprint" ? 3.2 : 2.6);
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      }
+      ctx.lineCap = "butt";
+    }
+
+    // 4. Raised exterior/sliding windows (sky-blue architectural double-line glass bar)
+    for (const wn of (FLOORPLAN_SEMANTIC.windows || [])) {
+      const [wx, wy] = worldToTopDownPx(Number(wn.x_m || 0), Number(wn.y_m || 0));
+      const halfW = Math.max(18, Number(wn.width_m || 1.6) * 0.5 * scale);
+      const yawRad = -(Number(wn.wall_yaw_deg || 0) * Math.PI) / 180.0 - TD_VIEW.rotRad;
+      const ux = Math.cos(yawRad), uy = Math.sin(yawRad);
+      const x1 = wx - ux * halfW, y1 = wy - uy * halfW;
+      const x2 = wx + ux * halfW, y2 = wy + uy * halfW;
+      ctx.strokeStyle = "#070b14";
+      ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 4.2;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.fillStyle = "#7dd3fc";
+      ctx.font = "bold 9px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(String(wn.label || "window").slice(0, 20), wx, wy + 14);
+      ctx.textAlign = "left";
+    }
+
+    // 5. Walkable doors & room archways (oriented doorway gap + state color + swing arc)
+    for (const d of (FLOORPLAN_SEMANTIC.doors || [])) {
+      const [dx, dy] = worldToTopDownPx(Number(d.x_m || 0), Number(d.y_m || 0));
+      const halfW = Math.max(14, Number(d.width_m || 0.85) * 0.5 * scale);
+      const yawRad = -(Number(d.wall_yaw_deg || 0) * Math.PI) / 180.0 - TD_VIEW.rotRad;
+      const st = String(d.state || "unknown").toLowerCase();
+      const dCol = st === "open" ? "#22c55e" : (st === "obstructed" ? "#ef4444" : "#f59e0b");
+      const ux = Math.cos(yawRad), uy = Math.sin(yawRad);
+      const x1 = dx - ux * halfW, y1 = dy - uy * halfW;
+      const x2 = dx + ux * halfW, y2 = dy + uy * halfW;
+      ctx.strokeStyle = "#070b14";
+      ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.strokeStyle = dCol;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.arc(x1, y1, halfW * 1.4, yawRad, yawRad + Math.PI * 0.45); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = dCol;
+      ctx.font = "bold 9.5px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(String(d.label || d.id || "door").slice(0, 18), dx, dy - 8);
+      ctx.textAlign = "left";
+    }
+  }
+
+  // Highlight live 3D PnP inlier landmark points in bright green!
+  const matched = (LAST_LOC && LAST_LOC.matched_3d_xyz) || [];
+  if (matched.length) {
+    ctx.fillStyle = "#4ade80";
+    for (const p of matched) {
+      const [px, py] = worldToTopDownPx(p[0], p[1]);
+      ctx.beginPath();
+      ctx.arc(px, py, 3.0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Live Breadcrumb Trail (in true metric coordinates!)
+  const trail = (LAST_NAV && LAST_NAV.trail) || [];
+  if (trail.length >= 2) {
+    ctx.strokeStyle = "rgba(34,211,238,0.65)";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let i = 0; i < trail.length; i++) {
+      const [px, py] = worldToTopDownPx(trail[i].x_m, trail[i].y_m);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+
+  // Safe 6-DoF Auto-Patrol Floor Anchors (P1..P7)
+  const anchors = (STATE && STATE.survey && STATE.survey.patrol_anchors) || [];
+  if (anchors.length) {
+    for (const a of anchors) {
+      const [axp, ayp] = worldToTopDownPx(a.x_m, a.y_m);
+      ctx.strokeStyle = "rgba(167,139,250,0.65)";
+      ctx.fillStyle = "rgba(124,58,237,0.22)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(axp, ayp, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#c4b5fd";
+      ctx.font = "bold 9px ui-monospace, monospace";
+      ctx.fillText(a.id || "P", axp + 9, ayp + 3);
+    }
+  }
+
+  // Planned Navigation Route & Target Beacon
+  const pose = (LAST_LOC && LAST_LOC.pose) || null;
+  if (LAST_NAV && (LAST_NAV.active || LAST_NAV.status === "arrived") && LAST_NAV.goal_x_m != null) {
+    const [gx, gy] = worldToTopDownPx(LAST_NAV.goal_x_m, LAST_NAV.goal_y_m);
+    if (pose) {
+      const [bx, by] = worldToTopDownPx(pose.x_m, pose.y_m);
+      ctx.strokeStyle = LAST_NAV.is_patrol ? "#a78bfa" : "#f59e0b";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      for (const wp of (LAST_NAV.waypoints || [])) {
+        const [wx, wy] = worldToTopDownPx(wp.x_m, wp.y_m);
+        ctx.lineTo(wx, wy);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    const beaconCol = LAST_NAV.is_patrol ? "#a78bfa" : "#f59e0b";
+    ctx.strokeStyle = beaconCol;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(gx, gy, 13, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = beaconCol;
+    ctx.beginPath(); ctx.arc(gx, gy, 6, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Real-Time Beni Pose + EKF 1-Sigma Uncertainty Circle + 90.2° Camera FOV Cone
+  if (pose) {
+    const [bx, by] = worldToTopDownPx(pose.x_m, pose.y_m);
+    const yawRad = (Number(pose.yaw_deg || 0) * Math.PI) / 180.0;
+    const ekf = (LAST_LOC && LAST_LOC.ekf) || {};
+    const sigPx = Math.max(8, Math.min(80, Number(ekf.sigma_xy_m || 0.15) * scale));
+
+    // EKF 1-sigma uncertainty disk
+    ctx.fillStyle = "rgba(6,182,212,0.14)";
+    ctx.strokeStyle = "rgba(34,211,238,0.45)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(bx, by, sigPx, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // 90.2 deg camera FOV cone (+yaw = CCW in world -> -yaw in canvas Y-down!)
+    const halfFov = (45.1 * Math.PI) / 180.0;
+    const coneLen = Math.max(55, 1.15 * scale);
+    const cAng = -yawRad - (TD_VIEW.rotRad || 0); // Canvas angle rotated to house-aligned view
+    const grad = ctx.createRadialGradient(bx, by, 4, bx, by, coneLen);
+    grad.addColorStop(0, "rgba(34,211,238,0.42)");
+    grad.addColorStop(1, "rgba(34,211,238,0.02)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.arc(bx, by, coneLen, cAng - halfFov, cAng + halfFov);
+    ctx.closePath();
+    ctx.fill();
+
+    // Rays to a few live matched 3D PnP landmarks
+    if (matched.length) {
+      ctx.strokeStyle = "rgba(74,222,128,0.22)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 0; i < matched.length; i += 3) {
+        const [lx, ly] = worldToTopDownPx(matched[i][0], matched[i][1]);
+        ctx.moveTo(bx, by); ctx.lineTo(lx, ly);
+      }
+      ctx.stroke();
+    }
+
+    // Directional arrow + Beni robot disc
+    const ax = bx + Math.cos(cAng) * 26;
+    const ay = by + Math.sin(cAng) * 26;
+    ctx.strokeStyle = "#67e8f9";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(ax, ay); ctx.stroke();
+
+    ctx.fillStyle = "#06b6d4";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(bx, by, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Label
+    ctx.fillStyle = "rgba(10,15,26,0.88)";
+    ctx.fillRect(bx - 22, by + 13, 44, 15);
+    ctx.fillStyle = "#67e8f9";
+    ctx.font = "bold 10px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("BENI", bx, by + 24);
+    ctx.textAlign = "left";
+  }
+
+  // 1.0 m Scale Bar (top-left)
+  ctx.fillStyle = "rgba(10,15,26,0.82)";
+  ctx.fillRect(12, 12, Math.max(130, scale + 24), 30);
+  ctx.strokeStyle = "#f8fafc";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(22, 32); ctx.lineTo(22 + scale, 32); ctx.stroke();
+  ctx.fillStyle = "#e2e8f0";
+  ctx.font = "11px ui-monospace, monospace";
+  ctx.fillText("1.0 m", 22, 25);
+}
+
+function drawOrbit3D(ctx, W, H) {
+  ctx.fillStyle = "#060a12";
+  ctx.fillRect(0, 0, W, H);
+  if (!MAP3D || !PTS_XYZ) return;
+
+  const bmin = MAP3D.bounds_min_m || [-2.5, -2.5, 0];
+  const bmax = MAP3D.bounds_max_m || [2.5, 2.5, 2.2];
+  const center = [0.5 * (bmin[0] + bmax[0]), 0.5 * (bmin[1] + bmax[1]), 0.65];
+
+  const ca = Math.cos(ORBIT.az), sa = Math.sin(ORBIT.az);
+  const ce = Math.cos(ORBIT.el), se = Math.sin(ORBIT.el);
+  const camPos = [
+    center[0] + ORBIT.dist * ce * ca,
+    center[1] + ORBIT.dist * ce * sa,
+    center[2] + ORBIT.dist * se,
+  ];
+  // Camera basis in right-handed +Z up
+  const fwd = [center[0] - camPos[0], center[1] - camPos[1], center[2] - camPos[2]];
+  const fl = Math.hypot(fwd[0], fwd[1], fwd[2]) || 1;
+  fwd[0] /= fl; fwd[1] /= fl; fwd[2] /= fl;
+  // right = fwd x [0,0,1]
+  let rx = fwd[1], ry = -fwd[0], rz = 0;
+  const rl = Math.hypot(rx, ry) || 1;
+  rx /= rl; ry /= rl;
+  // up = right x fwd
+  const ux = ry * fwd[2] - rz * fwd[1];
+  const uy = rz * fwd[0] - rx * fwd[2];
+  const uz = rx * fwd[1] - ry * fwd[0];
+  const fPx = 560;
+
+  function proj(x, y, z) {
+    const dx = x - camPos[0], dy = y - camPos[1], dz = z - camPos[2];
+    const zc = dx * fwd[0] + dy * fwd[1] + dz * fwd[2];
+    if (zc <= 0.15) return null;
+    const xc = dx * rx + dy * ry + dz * rz;
+    const yc = dx * ux + dy * uy + dz * uz;
+    return [W * 0.5 + fPx * (xc / zc), H * 0.5 - fPx * (yc / zc), zc];
+  }
+
+  // Floor plane grid at Z = 0
+  ctx.strokeStyle = "rgba(148,163,184,0.16)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = Math.floor(bmin[0]); x <= Math.ceil(bmax[0]); x += 1) {
+    const a = proj(x, bmin[1], 0), b = proj(x, bmax[1], 0);
+    if (a && b) { ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
+  }
+  for (let y = Math.floor(bmin[1]); y <= Math.ceil(bmax[1]); y += 1) {
+    const a = proj(bmin[0], y, 0), b = proj(bmax[0], y, 0);
+    if (a && b) { ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
+  }
+  ctx.stroke();
+
+  // Draw colored 3D point cloud
+  const n = PTS_XYZ.length / 3;
+  for (let i = 0; i < n; i++) {
+    const p = proj(PTS_XYZ[i * 3], PTS_XYZ[i * 3 + 1], PTS_XYZ[i * 3 + 2]);
+    if (!p || p[0] < 0 || p[0] >= W || p[1] < 0 || p[1] >= H) continue;
+    ctx.fillStyle = `rgb(${PTS_RGB[i * 3]},${PTS_RGB[i * 3 + 1]},${PTS_RGB[i * 3 + 2]})`;
+    const sz = p[2] < 4.5 ? 2.4 : 1.7;
+    ctx.fillRect(p[0], p[1], sz, sz);
+  }
+
+  // Draw live matched 3D PnP inliers + Beni 3D Camera Frustum
+  const pose = (LAST_LOC && LAST_LOC.pose) || null;
+  if (pose) {
+    const bx = Number(pose.x_m || 0), by = Number(pose.y_m || 0), bz = Number(pose.z_m || 0.24);
+    const bp = proj(bx, by, bz);
+    const matched = (LAST_LOC && LAST_LOC.matched_3d_xyz) || [];
+    ctx.fillStyle = "#4ade80";
+    ctx.strokeStyle = "rgba(74,222,128,0.28)";
+    ctx.lineWidth = 1;
+    for (const m of matched) {
+      const mp = proj(m[0], m[1], m[2]);
+      if (!mp) continue;
+      if (bp) { ctx.beginPath(); ctx.moveTo(bp[0], bp[1]); ctx.lineTo(mp[0], mp[1]); ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(mp[0], mp[1], 3.2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 3D Camera Frustum Pyramid
+    const yaw = (Number(pose.yaw_deg || 0) * Math.PI) / 180.0;
+    const pitch = (Number(pose.pitch_deg || 0) * Math.PI) / 180.0;
+    const fx = Math.cos(pitch) * Math.cos(yaw), fy = Math.cos(pitch) * Math.sin(yaw), fz = Math.sin(pitch);
+    const lrx = -Math.sin(yaw), lry = Math.cos(yaw); // left vector
+    const d = 0.65, hw = 0.55, hh = 0.40;
+    const corners = [
+      [bx + fx * d + lrx * hw, by + fy * d + lry * hw, bz + fz * d + hh],
+      [bx + fx * d - lrx * hw, by + fy * d - lry * hw, bz + fz * d + hh],
+      [bx + fx * d - lrx * hw, by + fy * d - lry * hw, bz + fz * d - hh],
+      [bx + fx * d + lrx * hw, by + fy * d + lry * hw, bz + fz * d - hh],
+    ].map(c => proj(c[0], c[1], c[2]));
+    if (bp && corners.every(Boolean)) {
+      ctx.strokeStyle = "#22d3ee";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (const c of corners) { ctx.moveTo(bp[0], bp[1]); ctx.lineTo(c[0], c[1]); }
+      ctx.moveTo(corners[0][0], corners[0][1]);
+      for (let i = 1; i <= 4; i++) ctx.lineTo(corners[i % 4][0], corners[i % 4][1]);
+      ctx.stroke();
+      ctx.fillStyle = "#06b6d4";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(bp[0], bp[1], 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+  }
+}
+
+function draw3DCanvas() {
+  const cv = document.getElementById("room-canvas");
+  const ctx = cv.getContext("2d");
+  if (VIEW_MODE === "orbit") drawOrbit3D(ctx, cv.width, cv.height);
+  else drawTopDown(ctx, cv.width, cv.height);
+}
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function updateRealtimeLocation(loc, nav, tel) {
+  if (loc) {
+    LAST_LOC = loc;
+    const p = loc.pose || {};
+    const ekf = loc.ekf || {};
+    const vloc = loc.last_vloc || loc.last_reloc || {};
+    const confPct = Math.round(Number(ekf.confidence || p.confidence || loc.room_confidence || 0) * 100);
+    document.getElementById("p-room").innerHTML = `<span class="dot" style="background:var(--cyan)"></span>${esc(loc.room || "unknown")} · ${confPct}%`;
+    document.getElementById("p-pose").textContent = `(${Number(p.x_m||0).toFixed(2)}, ${Number(p.y_m||0).toFixed(2)}, ${Number(p.z_m||0.24).toFixed(2)}m) ${Number(p.yaw_deg||0).toFixed(0)}°`;
+    const inl = ekf.last_pnp_inliers || vloc.inliers || 0;
+    const err = ekf.last_pnp_err_px || vloc.reproj_err_px || 0;
+    document.getElementById("p-pnp").textContent = inl ? `PnP: ${inl} inl · ${Number(err).toFixed(1)}px` : `Source: ${p.source || "--"}`;
+
+    document.getElementById("m-xyz").textContent = `(${Number(p.x_m||0).toFixed(2)}, ${Number(p.y_m||0).toFixed(2)}, ${Number(p.z_m||0.24).toFixed(2)})`;
+    document.getElementById("m-rpy").textContent = `yaw ${Number(p.yaw_deg||0).toFixed(1)}° · p ${Number(p.pitch_deg||0).toFixed(0)}°`;
+    document.getElementById("m-inliers").textContent = inl ? `${inl} pts (${Number(err).toFixed(2)} px)` : "Waiting…";
+    document.getElementById("m-sigma").textContent = ekf.initialized ? `±${Number(ekf.sigma_xy_m||0).toFixed(2)}m / ±${Number(ekf.sigma_yaw_deg||0).toFixed(1)}°` : "Uninitialized";
+    document.getElementById("m-lock").textContent = `${loc.is_stationary ? "LOCKED" : "MOVING"} · ${ekf.rejected_jumps || 0} blocked`;
+    document.getElementById("m-odom").textContent = `${Number(loc.wheel_odom_m || 0).toFixed(2)} m`;
+    document.getElementById("fpv-room-lbl").textContent = loc.room || "Living Room";
+    document.getElementById("fpv-conf-lbl").textContent = inl ? `PnP ${inl} inliers · ${Number(err).toFixed(1)}px` : `${p.source || "--"}`;
+  }
+  if (tel) {
+    if (tel.connected) {
+      document.getElementById("p-posture").textContent = `${tel.posture || "ONLINE"} · ${tel.battery_soc != null ? tel.battery_soc + "%" : "--"}`;
+      if (tel.video_fps != null) document.getElementById("fpv-fps").textContent = `${Number(tel.video_fps).toFixed(0)} fps · ${Number(tel.rtt_ms || 0).toFixed(1)} ms`;
+    } else {
+      document.getElementById("p-posture").textContent = "Robot Offline";
+    }
+  }
+  if (nav) {
+    LAST_NAV = nav;
+    const banner = document.getElementById("nav-banner");
+    const navPhase = document.getElementById("nav-phase");
+    const navText = document.getElementById("nav-text");
+    const navMeta = document.getElementById("nav-meta");
+    const evEl = document.getElementById("nav-events-inline");
+    const phase = String(nav.phase || nav.status || "idle").toLowerCase();
+    banner.classList.toggle("active", !!nav.active);
+    banner.classList.toggle("error", nav.status === "blocked" || nav.status === "tilted" || phase === "safety_hold");
+
+    if (navPhase) {
+      const badgeLabel = (nav.is_patrol && nav.active ? "PATROL · " : "") + phase.replace(/_/g, " ").toUpperCase();
+      navPhase.textContent = badgeLabel;
+      navPhase.className = "tag " + (
+        (phase === "blocked" || phase === "safety_hold" || nav.status === "tilted") ? "high"
+        : (phase === "avoiding" || phase === "turning" || phase === "standing") ? "medium"
+        : (nav.active && nav.is_patrol) ? "patrol"
+        : "low"
+      );
+    }
+
+    if (nav.active) {
+      const modeTitle = nav.is_patrol ? "Auto-Patrol" : "Navigating";
+      navText.innerHTML = `<strong>${esc(modeTitle)} → ${esc(nav.label || "Target")}</strong> · ${esc(nav.detail || "Moving…")}`;
+      const hzTxt = nav.vloc_hz ? ` · VLoc ${Number(nav.vloc_hz).toFixed(1)}Hz` : "";
+      const etaTxt = nav.eta_s ? ` · ETA ${Number(nav.eta_s).toFixed(1)}s` : "";
+      const cmdTxt = ` · ly=${Number(nav.cmd_ly || 0).toFixed(2)} turn=${Number(nav.cmd_turn || 0).toFixed(2)}`;
+      navMeta.textContent = `${Number(nav.dist_remaining_m || 0).toFixed(2)}m${etaTxt}${hzTxt}${cmdTxt}`;
+    } else if (nav.status && nav.status !== "idle") {
+      navText.innerHTML = `<strong>${esc(String(nav.status).toUpperCase())}</strong>: ${esc(nav.detail || nav.label || "")}`;
+      navMeta.textContent = nav.elapsed_s ? `${nav.status} (${Number(nav.elapsed_s).toFixed(1)}s)` : nav.status;
+    }
+
+    if (evEl && Array.isArray(nav.events) && nav.events.length) {
+      evEl.innerHTML = nav.events.slice(-4).reverse().map(ev => {
+        const dt = ev.ts ? new Date(ev.ts * 1000).toTimeString().slice(0, 8) : "";
+        return `<span style="color:var(--fg)">[${esc(dt)}]</span> ${esc(ev.text)}`;
+      }).join("  ·  ");
+    }
+  }
+  draw3DCanvas();
+}
+
+function renderSemanticFloorplan(fp) {
+  if (!fp) return;
+  FLOORPLAN_SEMANTIC = fp;
+  const walls = fp.walls || [];
+  const wins = fp.windows || [];
+  const doors = fp.doors || [];
+  const floors = fp.floor_zones || [];
+  const furn = fp.furniture || [];
+  const m = fp.mission || {};
+
+  const totalItems = walls.length + wins.length + doors.length + floors.length + furn.length;
+  const cntEl = document.getElementById("plan-count-lbl");
+  if (cntEl) cntEl.textContent = `${totalItems}`;
+  const layerEl = document.getElementById("fp-layer-counts");
+  if (layerEl) layerEl.textContent = `${walls.length}W · ${wins.length}Win · ${doors.length}D · ${floors.length}F · ${furn.length}Fu`;
+
+  const stText = m.armed ? String(m.status || "armed").toUpperCase() : String(m.status || "idle").toUpperCase();
+  const stEl = document.getElementById("fp-mission-st");
+  if (stEl) stEl.textContent = `${stText}${m.scans_completed ? " (" + m.scans_completed + " scans)" : ""}`;
+  const noteEl = document.getElementById("fp-mission-note");
+  if (noteEl) noteEl.textContent = m.last_note || "Click Map Mission to arm next-boot full house floor plan sweep.";
+
+  const btn = document.getElementById("btn-map-mission");
+  if (btn) {
+    btn.textContent = m.armed ? `Map Mission: ${stText}` : (m.status === "completed" ? "Map Mission: DONE" : "Map Mission: OFF");
+    btn.classList.toggle("active", !!m.armed);
+  }
+
+  const listEl = document.getElementById("fp-summary-list");
+  if (listEl) {
+    const rows = [];
+    for (const d of doors) {
+      const stSafe = String(d.state || "unknown").replace(/[^a-z0-9_-]/gi, "");
+      rows.push(`<div class="item"><div><strong>Door: ${esc(d.label || d.id)}</strong><div class="sub">(${Number(d.x_m||0).toFixed(2)}m, ${Number(d.y_m||0).toFixed(2)}m) · ${esc((d.connects||[]).join(" ↔ "))}</div></div><span class="tag ${stSafe || 'closed'}">${esc(String(d.state || 'unknown').toUpperCase())}</span></div>`);
+    }
+    for (const fz of floors) {
+      const sty = FLOOR_COLORS[fz.material] || FLOOR_COLORS.other;
+      rows.push(`<div class="item"><div><strong>Floor: ${esc(sty.label)}</strong><div class="sub">${esc(fz.room || "")} · (${Number(fz.x_m||0).toFixed(2)}m, ${Number(fz.y_m||0).toFixed(2)}m) r=${Number(fz.radius_m||0).toFixed(2)}m</div></div><span class="tag low">FLOOR</span></div>`);
+    }
+    for (const fn of furn) {
+      rows.push(`<div class="item"><div><strong>${esc(fn.name || fn.category)}</strong><div class="sub">${esc(fn.category || "")} · ${Number(fn.w_m||0).toFixed(1)}×${Number(fn.d_m||0).toFixed(1)}m at (${Number(fn.x_m||0).toFixed(2)}, ${Number(fn.y_m||0).toFixed(2)})</div></div><span class="tag patrol">${esc(String(fn.height_class || 'med').toUpperCase())}</span></div>`);
+    }
+    if (!rows.length && walls.length) {
+      rows.push(`<div class="item"><div><strong>${walls.length} Geometric Walls Ready</strong><div class="sub">Extracted from Frame-A 3D point cloud. Doors, floor types &amp; furniture populate on next boot!</div></div><span class="tag low">WALLS</span></div>`);
+    }
+    listEl.innerHTML = rows.join("") || `<div class="sub">No architectural layers yet.</div>`;
+  }
+  draw3DCanvas();
+}
+
+function renderSurvey(data) {
+  STATE = data;
+  const w = data.world || {};
+  const s = data.survey || {};
+  document.getElementById("m-scene").textContent = w.scene_summary || "Ready";
+  document.getElementById("btn-patrol").textContent = `Auto Patrol: ${s.auto_patrol_enabled ? "ON" : "OFF"}`;
+  document.getElementById("btn-patrol").classList.toggle("active", !!s.auto_patrol_enabled);
+
+  const rm = (w.rooms && w.rooms.living_room) || { name: "Living Room", furniture: [] };
+  document.getElementById("ins-title").textContent = rm.name || "Living Room";
+  document.getElementById("ins-meta").textContent = rm.floor || "";
+  document.getElementById("ins-furn").innerHTML = (rm.furniture || []).slice(0, 8).map(f => `<li>${esc(f)}</li>`).join("") || `<li class="sub">No furniture logged</li>`;
+
+  const clutter = (w.clutter || []).filter(c => c.status === "active");
+  document.getElementById("clutter-count-lbl").textContent = `${clutter.length}`;
+  document.getElementById("clutter-list").innerHTML = clutter.slice(0, 12).map(c =>
+    `<div class="item"><div><strong>${esc(c.name)}</strong> <span class="sub">(${esc(c.room)})</span><div class="sub">${esc(c.detail || "")}</div></div><span class="tag ${c.blocking ? 'closed' : 'dynamic'}">${esc(String(c.traversability || 'avoid').toUpperCase())}</span></div>`
+  ).join("") || `<div class="sub">No active clutter.</div>`;
+
+  const doorVals = Object.values(w.doors || {});
+  document.getElementById("door-count-lbl").textContent = `${doorVals.length}`;
+  document.getElementById("door-list").innerHTML = doorVals.map(d => {
+    const stSafe = String(d.state || "unknown").replace(/[^a-z0-9_-]/gi, "");
+    return `<div class="item"><div><strong>${esc(d.label || d.door_id)}</strong></div><span class="tag ${stSafe || 'closed'}">${esc(String(d.state || 'unknown').toUpperCase())}</span></div>`;
+  }).join("");
+}
+
+async function sendNavigate(payload) {
+  const banner = document.getElementById("nav-banner");
+  const navText = document.getElementById("nav-text");
+  const navMeta = document.getElementById("nav-meta");
+  banner.classList.remove("error");
+  navText.innerHTML = "<strong>Sending direct target…</strong>";
+  navMeta.textContent = "Direct";
+  try {
+    const r = await fetch("/api/navigate/to", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ auto_stand: true, ...payload }),
+    });
+    const body = await r.json();
+    if (!body.ok) {
+      banner.classList.add("error");
+      navText.innerHTML = `<strong>Cannot navigate</strong>: ${esc(body.error || "Blocked")}`;
+      navMeta.textContent = "Blocked";
+      return;
+    }
+    if (body.navigation) updateRealtimeLocation(LAST_LOC, body.navigation, null);
+  } catch (err) {
+    banner.classList.add("error");
+    navText.innerHTML = `<strong>Navigation request failed</strong>: ${esc(err)}`;
+  }
+}
+
+// Canvas interactions: Tap-to-Navigate in Top-Down mode, Drag-to-Orbit in 3D Orbit mode!
+const canvasEl = document.getElementById("room-canvas");
+canvasEl.addEventListener("pointerdown", (e) => {
+  if (VIEW_MODE === "orbit") {
+    ORBIT.dragging = true;
+    ORBIT.lx = e.clientX; ORBIT.ly = e.clientY;
+    canvasEl.setPointerCapture(e.pointerId);
+    return;
+  }
+  const rect = canvasEl.getBoundingClientRect();
+  const px = (e.clientX - rect.left) * (canvasEl.width / rect.width);
+  const py = (e.clientY - rect.top) * (canvasEl.height / rect.height);
+  const [xm, ym] = topDownPxToWorld(px, py);
+  sendNavigate({ x_m: Number(xm.toFixed(2)), y_m: Number(ym.toFixed(2)), label: `3D Spot (${xm.toFixed(2)}m, ${ym.toFixed(2)}m)` });
+});
+canvasEl.addEventListener("pointermove", (e) => {
+  if (VIEW_MODE !== "orbit" || !ORBIT.dragging) return;
+  const dx = e.clientX - ORBIT.lx, dy = e.clientY - ORBIT.ly;
+  ORBIT.lx = e.clientX; ORBIT.ly = e.clientY;
+  ORBIT.az -= dx * 0.008;
+  ORBIT.el = Math.max(0.08, Math.min(1.48, ORBIT.el + dy * 0.008));
+  draw3DCanvas();
+});
+canvasEl.addEventListener("pointerup", () => { ORBIT.dragging = false; });
+canvasEl.addEventListener("wheel", (e) => {
+  if (VIEW_MODE !== "orbit") return;
+  e.preventDefault();
+  ORBIT.dist = Math.max(2.2, Math.min(14.0, ORBIT.dist * (e.deltaY > 0 ? 1.08 : 0.92)));
+  draw3DCanvas();
+}, { passive: false });
+
+let WS_OPEN = false;
+
+async function load3DMapAndState() {
+  try {
+    const reqs = MAP3D
+      ? [fetch("/api/survey"), fetch("/api/floorplan/semantic")]
+      : [fetch("/api/map/3d"), fetch("/api/survey"), fetch("/api/floorplan/semantic")];
+    const resList = await Promise.all(reqs);
+    if (!MAP3D) {
+      const [r3d, rSurv, rSem] = resList;
+      if (r3d.ok) {
+        const b = await r3d.json();
+        const m = b.map_3d || {};
+        if (m.xyz_f32_b64 && m.rgb_u8_b64) {
+          MAP3D = m;
+          const xyzB = b64ToBytes(m.xyz_f32_b64);
+          PTS_XYZ = new Float32Array(xyzB.buffer, xyzB.byteOffset, xyzB.byteLength / 4);
+          PTS_RGB = b64ToBytes(m.rgb_u8_b64);
+          const dims = m.room_dimensions_m || [0, 0, 0];
+          document.getElementById("hud-left").textContent =
+            `${Number(m.point_count || 0).toLocaleString()} 3D pts · ${dims[0]}m × ${dims[1]}m × ${dims[2]}m · ${(m.cameras || []).length} keyframes`;
+        }
+        updateRealtimeLocation(b.localization, b.navigation, b.telemetry);
+      }
+      if (rSurv.ok) renderSurvey(await rSurv.json());
+      if (rSem && rSem.ok) {
+        const sb = await rSem.json();
+        if (sb.floorplan) renderSemanticFloorplan(sb.floorplan);
+      }
+    } else {
+      const [rSurv, rSem] = resList;
+      if (rSurv && rSurv.ok) renderSurvey(await rSurv.json());
+      if (rSem && rSem.ok) {
+        const sb = await rSem.json();
+        if (sb.floorplan) renderSemanticFloorplan(sb.floorplan);
+      }
+    }
+  } catch (e) {}
+}
+
+function connectWs() {
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  const tok = new URLSearchParams(location.search).get("token") || "";
+  const qs = tok ? `?token=${encodeURIComponent(tok)}` : "";
+  const ws = new WebSocket(`${proto}//${location.host}/ws/droid${qs}`);
+  ws.onopen = () => {
+    WS_OPEN = true;
+    document.getElementById("p-ws").innerHTML = `<span class="dot live"></span>LIVE`;
+  };
+  ws.onmessage = (ev) => {
+    try {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === "telemetry" || msg.type === "state" || msg.type === "hello") {
+        updateRealtimeLocation(msg.localization, msg.navigation, msg.telemetry);
+        if (msg.survey) renderSurvey({ world: msg.world || (STATE && STATE.world) || {}, survey: msg.survey });
+        if (msg.floorplan_semantic) renderSemanticFloorplan(msg.floorplan_semantic);
+      } else if (msg.type === "floorplan_semantic_updated" && msg.floorplan) {
+        renderSemanticFloorplan(msg.floorplan);
+      } else if (msg.type === "reloc_updated" && msg.localization) {
+        updateRealtimeLocation(msg.localization, LAST_NAV, null);
+      } else if (msg.type === "nav_updated" && msg.navigation) {
+        updateRealtimeLocation(LAST_LOC, msg.navigation, null);
+      } else if (msg.type === "world_updated") {
+        renderSurvey({ world: msg.world, survey: msg.survey || (STATE && STATE.survey) || {} });
+      }
+    } catch (e) {}
+  };
+  ws.onclose = () => {
+    WS_OPEN = false;
+    document.getElementById("p-ws").innerHTML = `<span class="dot" style="background:var(--warning)"></span>Reconnecting…`;
+    setTimeout(connectWs, 2000);
+  };
+}
+
+async function runToolbarAction(url, opts, label) {
+  const banner = document.getElementById("nav-banner");
+  const navText = document.getElementById("nav-text");
+  const navMeta = document.getElementById("nav-meta");
+  try {
+    const r = await fetch(url, opts);
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok || body.ok === false) {
+      banner.classList.add("error");
+      navText.innerHTML = `<strong>${esc(label)} failed</strong>: ${esc(body.error || body.detail || ("HTTP " + r.status))}`;
+      navMeta.textContent = "Error";
+      return body;
+    }
+    banner.classList.remove("error");
+    return body;
+  } catch (err) {
+    banner.classList.add("error");
+    navText.innerHTML = `<strong>${esc(label)} failed</strong>: ${esc(err)}`;
+    navMeta.textContent = "Error";
+    return null;
+  }
+}
+
+document.getElementById("btn-stop").addEventListener("click", () => runToolbarAction("/api/navigate/cancel", { method: "POST" }, "Stop"));
+document.getElementById("btn-stand").addEventListener("click", () => runToolbarAction("/api/robot/posture", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ action: "stand" }) }, "Stand"));
+document.getElementById("btn-sit").addEventListener("click", () => runToolbarAction("/api/robot/posture", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ action: "sit" }) }, "Sit"));
+document.getElementById("btn-reloc").addEventListener("click", async () => {
+  const res = await runToolbarAction("/api/reloc/now?force_pose=true", { method: "POST" }, "Re-localize");
+  if (res && res.result && !res.result.localized) {
+    const banner = document.getElementById("nav-banner");
+    banner.classList.add("error");
+    document.getElementById("nav-text").innerHTML = `<strong>Re-localize</strong>: ${esc(res.result.reason || "No 6-DoF match")}`;
+  }
+  load3DMapAndState();
+});
+document.getElementById("btn-survey").addEventListener("click", async () => {
+  await runToolbarAction("/api/survey/run", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ reason: "manual_ui" }) }, "Scan room");
+  load3DMapAndState();
+});
+document.getElementById("btn-map-mission").addEventListener("click", async () => {
+  const armedNow = !!(FLOORPLAN_SEMANTIC && FLOORPLAN_SEMANTIC.mission && FLOORPLAN_SEMANTIC.mission.armed);
+  const res = await runToolbarAction("/api/floorplan/mission", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ armed: !armedNow }) }, "Map Mission");
+  if (res && res.floorplan) renderSemanticFloorplan(res.floorplan);
+});
+document.getElementById("btn-patrol").addEventListener("click", async () => {
+  const cur = !!(STATE && STATE.survey && STATE.survey.auto_patrol_enabled);
+  await runToolbarAction("/api/survey/config", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ auto_patrol_enabled: !cur }) }, "Auto Patrol");
+  load3DMapAndState();
+});
+
+setInterval(() => {
+  const img = document.getElementById("fpv-img");
+  if (img && img.dataset.fallback === "1") img.src = "/api/frame.jpg?t=" + Date.now();
+}, 1200);
+
+load3DMapAndState();
+connectWs();
+setInterval(() => { if (!WS_OPEN || !MAP3D) load3DMapAndState(); }, 15000);
+</script>
+</body>
+</html>

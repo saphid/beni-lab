@@ -1,0 +1,1210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Beni Mind &amp; Eyes — Live System 1 / System 2 Dashboard</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --card: #121826;
+    --card-2: #172033;
+    --border: #243047;
+    --fg: #eef2ff;
+    --muted: #94a3b8;
+    --s1: #38bdf8;
+    --s1-bg: rgba(56, 189, 248, 0.14);
+    --s2: #c084fc;
+    --s2-bg: rgba(192, 132, 252, 0.16);
+    --ok: #22c55e;
+    --ok-bg: rgba(34, 197, 94, 0.14);
+    --warn: #f59e0b;
+    --warn-bg: rgba(245, 158, 11, 0.14);
+    --danger: #ef4444;
+    --danger-bg: rgba(239, 68, 68, 0.14);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--sans);
+    min-height: 100vh;
+  }
+  .wrap {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 14px 16px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* Top status bar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 14px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--danger);
+    box-shadow: 0 0 10px var(--danger);
+  }
+  .brand-dot.online {
+    background: var(--ok);
+    box-shadow: 0 0 10px var(--ok);
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .brand-sub {
+    font-size: 11.5px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+  .top-pills {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 600;
+    font-family: var(--mono);
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--card-2);
+    color: var(--fg);
+  }
+  .pill.s1 { border-color: var(--s1); background: var(--s1-bg); color: var(--s1); }
+  .pill.s2 { border-color: var(--s2); background: var(--s2-bg); color: var(--s2); }
+  .pill.ok { border-color: var(--ok); background: var(--ok-bg); color: var(--ok); }
+  .pill.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+  .pill.danger { border-color: var(--danger); background: var(--danger-bg); color: var(--danger); }
+
+  .pulse {
+    animation: pulse-glow 1.3s ease-in-out infinite;
+  }
+  @keyframes pulse-glow {
+    0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(192, 132, 252, 0.55); }
+    50% { opacity: 0.78; box-shadow: 0 0 14px 2px rgba(192, 132, 252, 0.45); }
+  }
+
+  /* Hero Mind Strip: Goal / Current Task / Doing Now / Active Brain */
+  .hero-grid {
+    display: grid;
+    grid-template-columns: 1.1fr 1.2fr 1.2fr 0.95fr;
+    gap: 10px;
+  }
+  @media (max-width: 980px) {
+    .hero-grid { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 600px) {
+    .hero-grid { grid-template-columns: 1fr; }
+  }
+  .hero-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .hero-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .hero-val {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--fg);
+  }
+  .hero-sub {
+    font-size: 11.5px;
+    color: var(--muted);
+    line-height: 1.35;
+  }
+  .brain-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 800;
+    font-family: var(--mono);
+    padding: 6px 11px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    width: fit-content;
+  }
+  .brain-badge.system1 { background: var(--s1-bg); border-color: var(--s1); color: var(--s1); }
+  .brain-badge.system2 { background: var(--s2-bg); border-color: var(--s2); color: var(--s2); }
+  .brain-badge.both {
+    background: linear-gradient(90deg, var(--s1-bg), var(--s2-bg));
+    border-color: var(--s2);
+    color: var(--fg);
+  }
+  .brain-badge.idle { background: var(--card-2); color: var(--muted); }
+
+  /* Main 2-column grid */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 12px;
+  }
+  @media (max-width: 960px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .panel-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .panel-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .panel-sub {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  /* Camera Viewport */
+  .cam-box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    background: #06090f;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cam-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .cam-offline {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: rgba(6, 9, 15, 0.88);
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+    padding: 20px;
+  }
+  .cam-hud-top {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .cam-hud-bot {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    right: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .hud-tag {
+    background: rgba(11, 15, 23, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    backdrop-filter: blur(4px);
+    color: var(--fg);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 6px;
+  }
+
+  /* System 1 vs System 2 Split Cards */
+  .dual-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  @media (max-width: 640px) {
+    .dual-grid { grid-template-columns: 1fr; }
+  }
+  .sys-box {
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .sys-box.s1 { border-top: 3px solid var(--s1); }
+  .sys-box.s2 { border-top: 3px solid var(--s2); }
+  .kv {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11.5px;
+  }
+  .kv .k { color: var(--muted); }
+  .kv .v { font-family: var(--mono); color: var(--fg); text-align: right; }
+  .note-box {
+    background: rgba(11, 15, 23, 0.65);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 7px 9px;
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: var(--fg);
+  }
+
+  /* Controls */
+  .cmd-panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .cmd-form {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .cmd-input {
+    flex: 1;
+    min-width: 240px;
+    background: #080c14;
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 9px 12px;
+    font-size: 13px;
+    font-family: var(--sans);
+    outline: none;
+  }
+  .cmd-input:focus { border-color: var(--s2); }
+  .cmd-reply {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+  }
+  .goals-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 7px;
+  }
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  button.btn {
+    background: var(--card-2);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.12s ease;
+    text-align: center;
+  }
+  button.btn:hover { border-color: var(--s1); background: #1e293b; }
+  button.btn.s2-btn { border-color: rgba(192, 132, 252, 0.45); }
+  button.btn.s2-btn:hover { border-color: var(--s2); background: var(--s2-bg); }
+  button.btn.primary { background: var(--ok-bg); border-color: var(--ok); color: #bbf7d0; }
+  button.btn.primary:hover { background: rgba(34, 197, 94, 0.25); }
+  button.btn.danger { background: var(--danger-bg); border-color: var(--danger); color: #fecaca; }
+  button.btn.danger:hover { background: rgba(239, 68, 68, 0.26); }
+  button.btn.active-ok { border-color: var(--ok); background: var(--ok-bg); color: var(--ok); }
+  button.btn.active-warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+  button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  /* Floor Plan SVG */
+  svg#minimap {
+    width: 100%;
+    height: 315px;
+    background: #080c14;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: block;
+  }
+
+  /* Thought stream */
+  .trace-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 270px;
+    overflow-y: auto;
+  }
+  .trace-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 9px;
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+  .tag-sys {
+    flex-shrink: 0;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 5px;
+  }
+  .tag-sys.S1 { background: var(--s1-bg); color: var(--s1); border: 1px solid rgba(56, 189, 248, 0.4); }
+  .tag-sys.S2 { background: var(--s2-bg); color: var(--s2); border: 1px solid rgba(192, 132, 252, 0.45); }
+  .trace-ts {
+    flex-shrink: 0;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  .nav-links a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 11.5px;
+    font-family: var(--mono);
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+  .nav-links a:hover { color: var(--fg); border-color: var(--s1); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- TOP HEADER -->
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-dot" id="conn-dot"></div>
+      <div>
+        <h1>BENI DROID · Mind &amp; Companion</h1>
+        <div class="brand-sub" id="conn-sub">Connecting to Beni Droid runtime…</div>
+      </div>
+    </div>
+    <div class="top-pills">
+      <span class="pill" id="pill-posture">POSTURE: --</span>
+      <span class="pill" id="pill-bat">BAT: --%</span>
+      <span class="pill" id="pill-room">ROOM: --</span>
+      <span class="pill ok" id="pill-geo">GEOFENCE: --</span>
+      <div class="nav-links">
+        <a href="/">Companion</a>
+        <a href="/floorplan">3D Map</a>
+        <a href="/trackpad">Trackpad</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- HERO: GOAL / TASK / DOING NOW / SYSTEM 1 VS SYSTEM 2 -->
+  <div class="hero-grid">
+    <div class="hero-card">
+      <div class="hero-label"><span>Beni's Goal</span><span id="goal-patrol-pill" class="mono"></span></div>
+      <div class="hero-val" id="mind-goal">Loading…</div>
+      <div class="hero-sub" id="mind-geo-sub">Checking geofence…</div>
+    </div>
+    <div class="hero-card">
+      <div class="hero-label"><span>Current Task</span></div>
+      <div class="hero-val" id="mind-task">--</div>
+      <div class="hero-sub" id="mind-task-sub">--</div>
+    </div>
+    <div class="hero-card">
+      <div class="hero-label"><span>What He Is Doing Now</span></div>
+      <div class="hero-val" id="mind-doing">--</div>
+      <div class="hero-sub" id="mind-doing-sub">--</div>
+    </div>
+    <div class="hero-card">
+      <div class="hero-label"><span>Active Thinking Mode</span></div>
+      <div class="brain-badge idle" id="brain-badge">IDLE</div>
+      <div class="hero-sub" id="brain-explain">Waiting for live telemetry…</div>
+    </div>
+  </div>
+
+  <!-- DIRECT COMMAND BAR (S1 QUICK vs S2 NEON LLM) -->
+  <div class="cmd-panel">
+    <div class="panel-hdr">
+      <div class="panel-title">Tell Beni What To Do</div>
+      <div class="panel-sub">Simple commands → instant [S1 Quick] · Anything custom → [S2 Gemini 4 Neon LLM]</div>
+    </div>
+    <form class="cmd-form" id="cmd-form" onsubmit="submitInstruction(event)">
+      <input
+        class="cmd-input"
+        id="cmd-input"
+        type="text"
+        autocomplete="off"
+        placeholder='Try "stand up", "go to kitchen", or a custom task: "look at the toys ahead and drive around them toward the sofa"'
+      />
+      <button class="btn s2-btn" id="cmd-send" type="submit" style="padding:9px 16px;font-size:12.5px">Send to Beni</button>
+      <button class="btn primary" type="button" onclick="runGoal('patrol_lounge_kitchen')" style="padding:9px 13px">Stand &amp; Patrol Lounge/Kitchen</button>
+      <button class="btn danger" type="button" onclick="runGoal('stop_all')" style="padding:9px 13px">Stop</button>
+    </form>
+    <div class="cmd-reply" id="cmd-reply" style="display:none"></div>
+  </div>
+
+  <!-- MAIN 2-COLUMN WORKSPACE -->
+  <div class="main-grid">
+    <!-- LEFT COLUMN: LIVE CAMERA + SYSTEM 1 / SYSTEM 2 BREAKDOWN -->
+    <div class="col">
+      <div class="panel">
+        <div class="panel-hdr">
+          <div class="panel-title">What Beni Is Looking At (Live FPV Camera)</div>
+          <div class="panel-sub" id="cam-meta">25 cm eye height · /api/video.mjpg</div>
+        </div>
+        <div class="cam-box">
+          <img id="cam-stream" alt="Beni live camera feed" />
+          <div class="cam-offline" id="cam-offline">
+            <div style="font-size:15px;font-weight:700;color:var(--fg)">Beni is currently offline</div>
+            <div>Turn Beni on — this feed attaches automatically as soon as he connects over SoftAP or LAN.</div>
+          </div>
+          <div class="cam-hud-top">
+            <span class="hud-tag" id="hud-fps">FPS: --</span>
+            <span class="hud-tag" id="hud-aruco">ArUco: --</span>
+            <span class="hud-tag" id="hud-clear">Front: --</span>
+          </div>
+          <div class="cam-hud-bot">
+            <span class="hud-tag" id="hud-people">People: none</span>
+            <span class="hud-tag" id="hud-s2-live" style="display:none;border-color:var(--s2);color:var(--s2)">S2 NEON THINKING…</span>
+          </div>
+        </div>
+        <div class="panel-hdr" style="margin-top:2px">
+          <div class="panel-title" style="font-size:12px">Predefined Goals &amp; Tasks</div>
+          <div class="panel-sub">Auto-stands Beni &amp; respects geofence</div>
+        </div>
+        <div class="goals-grid">
+          <button class="btn primary" onclick="runGoal('patrol_lounge_kitchen')">Patrol Lounge &amp; Kitchen</button>
+          <button class="btn" onclick="runGoal('scan_360_tags')">360° ArUco &amp; Room Sweep</button>
+          <button class="btn" onclick="runGoal('goto_kitchen')">Go to Kitchen</button>
+          <button class="btn" onclick="runGoal('goto_dining')">Go to Dining Nook</button>
+          <button class="btn" onclick="runGoal('goto_lounge')">Return to Lounge</button>
+          <button class="btn s2-btn" id="btn-s2-analyze" onclick="runGoal('s2_consolidate')">S2 Map Audit (Neon)</button>
+        </div>
+
+        <div class="panel-hdr" style="margin-top:2px">
+          <div class="panel-title" style="font-size:12px">Quick Actions &amp; Geofence (Instant S1)</div>
+          <div class="panel-sub">Zero LLM wait</div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" onclick="runGoal('stand_up')">Stand Up</button>
+          <button class="btn" onclick="runGoal('sit_rest')">Sit / Fold</button>
+          <button class="btn" onclick="quickText('turn left 45')">Turn Left 45°</button>
+          <button class="btn" onclick="quickText('turn right 45')">Turn Right 45°</button>
+          <button class="btn" onclick="quickText('move forward 0.5')">Fwd 0.5m</button>
+          <button class="btn" onclick="quickText('back up 0.3')">Back 0.3m</button>
+          <button class="btn" onclick="runGoal('relocalize_now')">Relocalize 6-DoF</button>
+          <button class="btn s2-btn" id="btn-s2-unstick" onclick="triggerS2Unstick()">S2 Unstick Advice</button>
+          <button class="btn active-ok" id="btn-geo-lounge" onclick="setGeofence(true)">Lounge &amp; Kitchen Only</button>
+          <button class="btn" id="btn-geo-all" onclick="setGeofence(false)">Unlock Whole House</button>
+          <button class="btn" id="btn-patrol-toggle" onclick="togglePatrol()">Patrol: --</button>
+          <button class="btn active-ok" id="btn-ddsd-toggle" onclick="toggleDDSD()">Wake-Free DDSD: --</button>
+        </div>
+        <div class="btn-row" style="align-items:center;margin-top:2px;font-size:11.5px;color:var(--muted)">
+          <label style="display:flex;align-items:center;gap:6px">
+            <span>Eye Brightness</span>
+            <input id="sl-eyes" type="range" min="0" max="100" value="50" onchange="setEyes(this.value)" style="width:92px" />
+            <span id="val-eyes" class="mono">50%</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;margin-left:10px">
+            <span>Volume</span>
+            <input id="sl-vol" type="range" min="0" max="100" value="30" onchange="setVolume(this.value)" style="width:92px" />
+            <span id="val-vol" class="mono">30%</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- SYSTEM 1 VS SYSTEM 2 CARDS -->
+      <div class="panel">
+        <div class="panel-hdr">
+          <div class="panel-title">Dual-Process Brain State</div>
+          <div class="panel-sub">Real-time Reflex + 2.5D Depth MPPI + Wake-Free DDSD (S1) · Async Neon (S2)</div>
+        </div>
+        <div class="dual-grid">
+          <!-- SYSTEM 1 -->
+          <div class="sys-box s1">
+            <div class="panel-hdr">
+              <strong style="color:var(--s1);font-size:12.5px">SYSTEM 1 · Fast (&lt;100 ms)</strong>
+              <span class="pill s1" id="s1-state-pill">STANDBY</span>
+            </div>
+            <div class="kv"><span class="k">6-DoF EKF Lock</span><span class="v" id="s1-ekf">--</span></div>
+            <div class="kv"><span class="k">Pose Source / σ</span><span class="v" id="s1-src">--</span></div>
+            <div class="kv"><span class="k">2.5D Depth Front</span><span class="v" id="s1-depth">--</span></div>
+            <div class="kv"><span class="k">Adaptive Rug Gait</span><span class="v" id="s1-gait">--</span></div>
+            <div class="kv"><span class="k">Clutter Memory</span><span class="v" id="s1-clutter">--</span></div>
+            <div class="kv"><span class="k">ArUco Mapped / Seen</span><span class="v" id="s1-aruco">--</span></div>
+            <div class="kv"><span class="k">Patrol Steps / Unsticks</span><span class="v" id="s1-steps">--</span></div>
+            <div class="note-box" id="s1-ddsd-note">Wake-Word-Free DDSD ready (Gaze + Prosody + Family Voiceprint).</div>
+          </div>
+          <!-- SYSTEM 2 -->
+          <div class="sys-box s2">
+            <div class="panel-hdr">
+              <strong style="color:var(--s2);font-size:12.5px">SYSTEM 2 · Gemini 4 Neon (low)</strong>
+              <span class="pill s2" id="s2-state-pill">READY</span>
+            </div>
+            <div class="kv"><span class="k">Background / Unstick Calls</span><span class="v" id="s2-calls">--</span></div>
+            <div class="kv"><span class="k">Last Latency / Tokens</span><span class="v" id="s2-lat">--</span></div>
+            <div class="kv"><span class="k">Trigger Gate</span><span class="v" id="s2-gate">≥28° yaw or ≥0.45m</span></div>
+            <div class="note-box" id="s2-note">No System-2 observation yet.</div>
+            <div class="note-box" id="s2-unstick-box" style="display:none;border-color:var(--warn)"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: LIVE FLOOR PLAN + UNIFIED S1/S2 THOUGHT STREAM -->
+    <div class="col">
+      <div class="panel">
+        <div class="panel-hdr">
+          <div class="panel-title">Room World Model · Live Spatial Map</div>
+          <div class="panel-sub" id="map-pose-sub">House North Up · 1 m grid</div>
+        </div>
+        <svg id="minimap" viewBox="0 0 560 460" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="panel-sub" style="display:flex;flex-wrap:wrap;gap:10px">
+          <span style="color:var(--ok)">● Allowed Zone (Lounge &amp; Kitchen)</span>
+          <span style="color:var(--danger)">■ Quiet Wing Blocked (U &lt; -1.2m)</span>
+          <span style="color:var(--s1)">▲ Beni Live Pose</span>
+          <span style="color:var(--warn)">◆ ArUco Tags</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-hdr">
+          <div class="panel-title">Live Thought &amp; Action Stream</div>
+          <div class="panel-sub">Merged [S1] Reflex/Nav + [S2] Neon Reasoning</div>
+        </div>
+        <div class="trace-list" id="trace-list">
+          <div class="trace-row"><span class="trace-ts">--:--:--</span><span>Waiting for live events…</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let lastState = null;
+let lastAruco = null;
+let streamAttached = false;
+let autoPatrolOn = false;
+let ddsdEnabled = true;
+
+const $ = (id) => document.getElementById(id);
+
+function fmtTime(ts) {
+  if (!ts) return "--:--:--";
+  const d = new Date(ts * 1000);
+  return d.toTimeString().slice(0, 8);
+}
+
+function worldToUV(x, y, axisDeg) {
+  const r = (axisDeg || 76.0) * Math.PI / 180;
+  const vx = Math.cos(r), vy = Math.sin(r);
+  const ux = Math.sin(r), uy = -Math.cos(r);
+  return [x * ux + y * uy, x * vx + y * vy];
+}
+
+function attachCameraStream(connected) {
+  const img = $("cam-stream");
+  const off = $("cam-offline");
+  if (connected) {
+    off.style.display = "none";
+    if (!streamAttached) {
+      img.src = "/api/video.mjpg?t=" + Date.now();
+      streamAttached = true;
+    }
+  } else {
+    off.style.display = "flex";
+    if (streamAttached) {
+      img.removeAttribute("src");
+      streamAttached = false;
+    }
+  }
+}
+
+function renderMap(st, aruco) {
+  const svg = $("minimap");
+  const fp = st.floorplan_semantic || {};
+  const axis = fp.house_axis_deg || 76.0;
+  const walls = fp.walls || [];
+  const pat = st.survey || {};
+  const geo = pat.geofence || {};
+  const nav = st.navigation || {};
+  const pose = (st.world || {}).pose || {};
+  const ekfOk = !!(((st.localization || {}).ekf || {}).initialized);
+
+  const U_MIN = -3.4, U_MAX = 3.6, V_MIN = -2.6, V_MAX = 4.1;
+  const W = 560, H = 460;
+  const px = (u) => ((u - U_MIN) / (U_MAX - U_MIN)) * W;
+  const py = (v) => ((V_MAX - v) / (V_MAX - V_MIN)) * H;
+
+  let out = `<defs>
+    <pattern id="blocked-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#ef4444" stroke-width="2" opacity="0.28" />
+    </pattern>
+    <marker id="arr-beni" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+  </defs>`;
+
+  // 1m grid
+  for (let u = -3; u <= 3; u++) {
+    out += `<line x1="${px(u)}" y1="0" x2="${px(u)}" y2="${H}" stroke="#1e293b" stroke-width="1" />`;
+  }
+  for (let v = -2; v <= 4; v++) {
+    out += `<line x1="0" y1="${py(v)}" x2="${W}" y2="${py(v)}" stroke="#1e293b" stroke-width="1" />`;
+  }
+
+  // Geofence shading
+  if (geo.enabled && geo.min_u_m !== null && geo.min_u_m !== undefined) {
+    const bx = px(Number(geo.min_u_m));
+    out += `<rect x="0" y="0" width="${bx}" height="${H}" fill="url(#blocked-hatch)" />`;
+    out += `<rect x="${bx}" y="0" width="${W - bx}" height="${H}" fill="#22c55e" opacity="0.05" />`;
+    out += `<line x1="${bx}" y1="0" x2="${bx}" y2="${H}" stroke="#ef4444" stroke-width="2" stroke-dasharray="6 4" />`;
+    out += `<text x="${bx - 6}" y="20" text-anchor="end" font-size="10.5" font-weight="700" fill="#ef4444" font-family="monospace">QUIET WING BLOCKED</text>`;
+    out += `<text x="${bx + 8}" y="20" font-size="10.5" font-weight="700" fill="#22c55e" font-family="monospace">ALLOWED: LOUNGE &amp; KITCHEN</text>`;
+  }
+
+  // Room labels
+  const labels = [
+    ["LOUNGE / LIVING", 0.75, -0.35],
+    ["KITCHEN", 0.25, 2.35],
+    ["DINING NOOK", 2.05, 2.75],
+    ["HALLWAY / BEDROOMS", -2.35, 0.95],
+  ];
+  for (const [txt, u, v] of labels) {
+    out += `<text x="${px(u)}" y="${py(v)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#64748b" opacity="0.55">${txt}</text>`;
+  }
+
+  // System-2 non-walkable pass-through
+  for (const nw of (fp.non_walkable_features || [])) {
+    const [u, v] = worldToUV(nw.x_m || 0, nw.y_m || 0, axis);
+    out += `<circle cx="${px(u)}" cy="${py(v)}" r="5" fill="#f59e0b" opacity="0.6" />`;
+  }
+
+  // Manhattan 3D walls
+  for (const w of walls) {
+    const [u1, v1] = worldToUV(w.x1_m, w.y1_m, axis);
+    const [u2, v2] = worldToUV(w.x2_m, w.y2_m, axis);
+    out += `<line x1="${px(u1)}" y1="${py(v1)}" x2="${px(u2)}" y2="${py(v2)}" stroke="#e2e8f0" stroke-width="${w.kind === 'exterior' ? 3.8 : 2.6}" stroke-linecap="round" />`;
+  }
+
+  // Patrol anchors (allowed vs blocked)
+  for (const a of (pat.patrol_anchors || [])) {
+    const [u, v] = worldToUV(a.x_m, a.y_m, axis);
+    const ok = a.allowed !== false;
+    out += `<circle cx="${px(u)}" cy="${py(v)}" r="4.5" fill="${ok ? '#22c55e' : '#ef4444'}" opacity="${ok ? 0.75 : 0.4}" />`;
+    out += `<text x="${px(u)}" y="${py(v) - 7}" text-anchor="middle" font-size="9.5" font-family="monospace" fill="${ok ? '#86efac' : '#fca5a5'}">${a.id}</text>`;
+  }
+
+  // Mapped ArUco tags
+  const mapped = (aruco && aruco.mapped_tags) || {};
+  for (const [tid, t] of Object.entries(mapped)) {
+    const [u, v] = worldToUV(t.x_m, t.y_m, axis);
+    out += `<rect x="${px(u)-6}" y="${py(v)-6}" width="12" height="12" rx="2" fill="#f59e0b" stroke="#0b0f17" stroke-width="1.5" />`;
+    out += `<text x="${px(u)}" y="${py(v)+3}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#0b0f17">${String(tid).padStart(2,'0')}</text>`;
+  }
+
+  // Decaying 3-min Frame-A clutter memory (toys, shoes, stall spots)
+  const clutterCells = ((((st.mind || {}).s1_summary || {}).clutter_memory || {}).cells) || [];
+  for (const c of clutterCells) {
+    const [cu, cv] = worldToUV(c.x_m, c.y_m, axis);
+    const op = Math.max(0.18, Math.min(0.85, Number(c.weight || 0.5) * 0.65));
+    out += `<circle cx="${px(cu)}" cy="${py(cv)}" r="${c.source === 'stall_bump' ? 5.2 : 3.4}" fill="${c.source === 'stall_bump' ? '#ef4444' : '#f97316'}" opacity="${op.toFixed(2)}" />`;
+  }
+
+  // Active MPPI curved-arc preview
+  const mppiPts = nav.mppi_path || [];
+  if (nav.active && mppiPts.length >= 2) {
+    const ptsStr = mppiPts.map(pt => {
+      const [mu, mv] = worldToUV(pt[0], pt[1], axis);
+      return `${px(mu).toFixed(1)},${py(mv).toFixed(1)}`;
+    }).join(" ");
+    out += `<polyline points="${ptsStr}" fill="none" stroke="#22d3ee" stroke-width="2.4" stroke-dasharray="4 3" opacity="0.9" />`;
+  }
+
+  // Active Nav Goal crosshair
+  if (nav.active && nav.goal_x_m !== undefined) {
+    const [gu, gv] = worldToUV(nav.goal_x_m, nav.goal_y_m, axis);
+    const gx = px(gu), gy = py(gv);
+    out += `<circle cx="${gx}" cy="${gy}" r="11" fill="none" stroke="#c084fc" stroke-width="2" stroke-dasharray="3 2" />`;
+    out += `<circle cx="${gx}" cy="${gy}" r="3" fill="#c084fc" />`;
+  }
+
+  // Beni live pose
+  if (pose.x_m !== undefined) {
+    const [bu, bv] = worldToUV(pose.x_m, pose.y_m, axis);
+    const yaw = (pose.yaw_deg || 0) * Math.PI / 180;
+    const [du, dv] = worldToUV(Math.cos(yaw), Math.sin(yaw), axis);
+    const bx = px(bu), by = py(bv);
+    const nx = px(bu + du * 0.55), ny = py(bv + dv * 0.55);
+    out += `<line x1="${bx}" y1="${by}" x2="${nx}" y2="${ny}" stroke="#38bdf8" stroke-width="3" marker-end="url(#arr-beni)" />`;
+    out += `<circle cx="${bx}" cy="${by}" r="8.5" fill="${ekfOk ? '#38bdf8' : '#f59e0b'}" stroke="#0b0f17" stroke-width="2" />`;
+    out += `<text x="${bx}" y="${by + 3.2}" text-anchor="middle" font-size="9" font-weight="800" fill="#0b0f17">B</text>`;
+    $("map-pose-sub").textContent = `EKF ${ekfOk ? "LOCKED" : "UNINIT"} · UV=(${bu.toFixed(2)}m, ${bv.toFixed(2)}m) · yaw=${(pose.yaw_deg||0).toFixed(0)}°`;
+  }
+
+  svg.innerHTML = out;
+}
+
+function render(st) {
+  if (!st) return;
+  lastState = st;
+  const conn = st.connection || {};
+  const tel = st.telemetry || {};
+  const mind = st.mind || {};
+  const pat = st.survey || {};
+  const geo = pat.geofence || mind.geofence || {};
+  const s1 = mind.s1_summary || {};
+  const s2 = mind.s2_summary || {};
+  const s2full = st.system2 || {};
+  const nav = st.navigation || {};
+  const vc = st.visual_clearance || {};
+
+  // Connection header
+  const online = !!conn.connected;
+  $("conn-dot").className = "brand-dot" + (online ? " online" : "");
+  $("conn-sub").textContent = online
+    ? `${conn.stage_detail || "Connected"} · RTT ${tel.rtt_ms ?? "--"} ms`
+    : (conn.stage_detail || "Searching for Beni…");
+  attachCameraStream(online);
+
+  const posture = String(tel.posture || (online ? "UNKNOWN" : "OFFLINE")).toUpperCase();
+  $("pill-posture").textContent = `POSTURE: ${posture}`;
+  $("pill-posture").className = "pill " + (posture === "BALANCING" ? "ok" : (online ? "warn" : ""));
+
+  const bat = tel.battery_soc;
+  $("pill-bat").textContent = `BAT: ${bat != null ? bat + "%" : "--%"}`;
+  $("pill-bat").className = "pill " + (bat == null ? "" : bat >= 35 ? "ok" : bat >= 22 ? "warn" : "danger");
+
+  const room = String(s1.room || (st.world || {}).room_type || "unknown").toUpperCase();
+  $("pill-room").textContent = `ROOM: ${room}`;
+
+  const geoOn = !!geo.enabled;
+  $("pill-geo").textContent = geoOn ? "GEOFENCE: LOUNGE & KITCHEN" : "GEOFENCE: WHOLE HOUSE";
+  $("pill-geo").className = "pill " + (geoOn ? "ok" : "warn");
+  $("btn-geo-lounge").className = "btn" + (geoOn ? " active-ok" : "");
+  $("btn-geo-all").className = "btn" + (!geoOn ? " active-warn" : "");
+
+  autoPatrolOn = !!pat.auto_patrol_enabled;
+  $("btn-patrol-toggle").textContent = autoPatrolOn ? "Patrol: ON (Pause)" : "Patrol: PAUSED (Resume)";
+  $("btn-patrol-toggle").className = "btn" + (autoPatrolOn ? " active-ok" : " active-warn");
+
+  // Hydrate Eye Brightness & Speaker Volume sliders from live runtime state when not focused
+  const eyePct = Math.round(Number(((st.eye_lighting || {}).effective_brightness ?? (st.settings || {}).eye_brightness ?? 0.5)) * 100);
+  if (document.activeElement !== $("sl-eyes")) {
+    $("sl-eyes").value = String(eyePct);
+    $("val-eyes").textContent = `${eyePct}%`;
+  }
+  const volPct = Math.round(Number(((st.settings || {}).beep_volume ?? 0.3)) * 100);
+  if (document.activeElement !== $("sl-vol")) {
+    $("sl-vol").value = String(volPct);
+    $("val-vol").textContent = `${volPct}%`;
+  }
+
+  // Hero strip
+  $("mind-goal").textContent = mind.goal || "--";
+  $("mind-geo-sub").textContent = geoOn
+    ? `Strict boundary active: ${(geo.allowed_rooms || []).join(", ")} (U ≥ ${geo.min_u_m} m)`
+    : "Whole-house roaming enabled";
+  $("mind-task").textContent = mind.current_task || "--";
+  $("mind-task-sub").textContent = nav.active
+    ? `Target: (${nav.goal_x_m ?? "?"}, ${nav.goal_y_m ?? "?"}) · ETA ${nav.eta_s ?? "?"}s`
+    : `Last patrol note: ${pat.last_patrol_note || "none"}`;
+  $("mind-doing").textContent = mind.doing_now || "--";
+  $("mind-doing-sub").textContent = st.picked_up
+    ? `Safety hold: ${st.safety_hold_detail || "tilted"}`
+    : `Wheel odom: ${((st.world || {}).pose || {}).wheel_odom_m ?? 0} m · Active cmd: ${st.active_action || "idle"}`;
+
+  // Active brain badge
+  const mode = mind.active_system || "idle";
+  const bb = $("brain-badge");
+  bb.className = "brain-badge " + mode + (mind.s2_thinking ? " pulse" : "");
+  if (mode === "both") {
+    bb.textContent = "SYSTEM 1 + SYSTEM 2";
+    $("brain-explain").textContent = "S1 driving/localizing live while S2 Neon (low) refines spatial map in parallel";
+  } else if (mode === "system2") {
+    bb.textContent = "SYSTEM 2 · NEON (LOW)";
+    $("brain-explain").textContent = s2full.inflight_unstick
+      ? "S1 escalated a stuck state — Neon (low) computing safe unstick maneuver"
+      : "Neon (low) asynchronously auditing & updating Beni's room understanding";
+  } else if (mode === "system1") {
+    bb.textContent = "SYSTEM 1 · FAST REFLEX";
+    $("brain-explain").textContent = "Local <100 ms loop: ArUco 6-DoF, EKF odometry, visual reflex & patrol controller";
+  } else {
+    bb.textContent = "STANDBY / IDLE";
+    $("brain-explain").textContent = online ? "Monitoring sensors; ready for novel views or commands" : "Waiting for Beni to power on";
+  }
+
+  // Camera HUD
+  $("hud-fps").textContent = `FPS: ${tel.video_fps != null ? Number(tel.video_fps).toFixed(0) : "--"}`;
+  const seenIds = s1.aruco_last_seen_ids || [];
+  $("hud-aruco").textContent = seenIds.length ? `ArUco: ID ${seenIds.join(",")}` : `ArUco: ${s1.aruco_mapped_count || 0} mapped`;
+  $("hud-clear").textContent = vc.blocked_front ? `FRONT BLOCKED (${Math.round((vc.front_risk||0)*100)}%)` : `Front clear (${Math.round((vc.front_risk||0)*100)}%)`;
+  const people = (tel.targets || []).filter(t => t.label === "person");
+  $("hud-people").textContent = people.length
+    ? `People: ${people.map(p => `${(p.distance_m||0).toFixed(1)}m`).join(", ")}`
+    : "People: none in frame";
+  $("hud-s2-live").style.display = mind.s2_thinking ? "inline-block" : "none";
+
+  // System 1 box
+  const depthInfo = s1.depth || nav.depth || {};
+  const gaitInfo = s1.gait || nav.gait || {};
+  const clutterInfo = s1.clutter_memory || {};
+  const ddsdInfo = mind.ddsd || {};
+  ddsdEnabled = !!ddsdInfo.enabled;
+  $("btn-ddsd-toggle").textContent = ddsdEnabled ? "Wake-Free DDSD: ON" : "Wake-Free DDSD: OFF";
+  $("btn-ddsd-toggle").className = "btn" + (ddsdEnabled ? " active-ok" : " active-warn");
+
+  $("s1-state-pill").textContent = mind.s1_active ? "ACTIVE" : (online ? "WATCHING" : "OFFLINE");
+  $("s1-ekf").textContent = s1.ekf_initialized ? "LOCKED" : "UNINITIALIZED";
+  $("s1-src").textContent = `${s1.pose_source || "--"} (±${s1.sigma_xy_m ?? "--"}m)`;
+  $("s1-depth").textContent = depthInfo.valid
+    ? `${Number(depthInfo.min_front_m || 0).toFixed(2)}m${depthInfo.climbable_front ? " (LIP)" : ""} · ${Math.round(depthInfo.latency_ms || 0)}ms`
+    : `Visual reflex (${Math.round((s1.front_risk || 0) * 100)}%)`;
+  $("s1-gait").textContent = `T${gaitInfo.tier ?? 0} ${gaitInfo.mode || "normal"} · h=${Number(gaitInfo.height || 0.52).toFixed(2)} · slip ${Math.round((gaitInfo.slip_ratio || 0) * 100)}%`;
+  $("s1-clutter").textContent = `${clutterInfo.count ?? nav.clutter_memory_count ?? 0} cells (3m TTL)`;
+  $("s1-aruco").textContent = `${s1.aruco_mapped_count ?? 0} mapped / ${seenIds.length ? "seeing " + seenIds.join(",") : "none"}`;
+  $("s1-steps").textContent = `${pat.patrol_steps_run ?? 0} legs / ${pat.system2_unstick_runs ?? 0} S2 unsticks`;
+  const lastD = ddsdInfo.last || {};
+  if (lastD.transcript) {
+    const pct = Math.round((Number(lastD.probability || 0)) * 100);
+    const dec = String(lastD.decision || "ignore").toUpperCase();
+    const gTxt = (lastD.gaze || {}).looking_at_beni ? "gaze:LOCKED" : ((lastD.gaze || {}).face_detected ? `yaw:${lastD.gaze.head_yaw_deg}°` : "no-face");
+    const snrTxt = (lastD.prosody || {}).available ? `${lastD.prosody.snr_db}dB` : "--";
+    $("s1-ddsd-note").textContent = `DDSD [${dec} ${pct}%] ${lastD.speaker || "?"}: "${lastD.transcript.slice(0, 42)}" (${gTxt}, ${snrTxt})`;
+  } else {
+    $("s1-ddsd-note").textContent = `Wake-Word-Free DDSD ${ddsdEnabled ? "ON" : "OFF"} · YuNet gaze ${ddsdInfo.gaze_available ? "ready" : "fallback"} (child & family pet mode).`;
+  }
+
+  // System 2 box
+  const s2Pill = $("s2-state-pill");
+  if (s2full.inflight_unstick) {
+    s2Pill.textContent = "UNSTICKING…";
+    s2Pill.className = "pill s2 pulse";
+  } else if (s2full.inflight_background) {
+    s2Pill.textContent = "THINKING…";
+    s2Pill.className = "pill s2 pulse";
+  } else if (s2full.enabled) {
+    s2Pill.textContent = "ARMED";
+    s2Pill.className = "pill s2";
+  } else {
+    s2Pill.textContent = "DISABLED";
+    s2Pill.className = "pill danger";
+  }
+  $("s2-calls").textContent = `${s2.background_calls ?? 0} spatial / ${s2.unstick_calls ?? 0} unstick`;
+  $("s2-lat").textContent = s2.last_latency_ms
+    ? `${(s2.last_latency_ms / 1000).toFixed(1)}s · ${s2.last_reasoning_tokens || 0} rtok`
+    : "--";
+  $("s2-gate").textContent = `≥${s2full.min_yaw_delta_deg ?? 28}° yaw · ≥${s2full.min_pos_delta_m ?? 0.45}m · ${s2full.min_interval_s ?? 12}s`;
+  $("s2-note").textContent = s2.last_scene_note
+    ? `Latest S2 understanding: ${s2.last_scene_note}`
+    : (s2full.last_error ? `Last error: ${s2full.last_error}` : "Will trigger automatically on the first novel camera heading.");
+
+  const unstick = s2.last_unstick;
+  const ub = $("s2-unstick-box");
+  if (unstick && unstick.diagnosis) {
+    ub.style.display = "block";
+    ub.textContent = `Last S2 Unstick (${unstick.action}): ${unstick.diagnosis} → back ${unstick.backup_m}m, turn ${unstick.turn_deg}°, fwd ${unstick.forward_m}m`;
+  } else {
+    ub.style.display = "none";
+  }
+
+  // Latest user instruction result banner
+  const lastCmd = mind.last_instruction;
+  if (lastCmd && lastCmd.reply) {
+    showCmdReply(lastCmd);
+  }
+
+  // Unified Thought Stream
+  const trace = mind.trace || [];
+  const tl = $("trace-list");
+  if (!trace.length) {
+    tl.innerHTML = `<div class="trace-row"><span class="trace-ts">--:--:--</span><span style="color:var(--muted)">No recent System-1 or System-2 events yet.</span></div>`;
+  } else {
+    tl.innerHTML = trace.map(ev => `
+      <div class="trace-row">
+        <span class="tag-sys ${ev.system}">${ev.system}</span>
+        <span class="trace-ts">${fmtTime(ev.ts)}</span>
+        <span>${String(ev.text || "").replace(/</g, "&lt;")}</span>
+      </div>
+    `).join("");
+  }
+
+  renderMap(st, lastAruco);
+}
+
+async function pollState() {
+  try {
+    const [r1, r2] = await Promise.all([
+      fetch("/api/state"),
+      fetch("/api/aruco/tags"),
+    ]);
+    if (r2.ok) {
+      const aj = await r2.json();
+      lastAruco = aj.aruco || null;
+    }
+    if (r1.ok) {
+      render(await r1.json());
+    }
+  } catch (e) {
+    $("conn-sub").textContent = "Server reconnecting…";
+  }
+}
+
+async function setGeofence(loungeKitchenOnly) {
+  const body = loungeKitchenOnly
+    ? {
+        enabled: true,
+        label: "Lounge & Kitchen only (other side of house asleep)",
+        allowed_rooms: ["living room", "lounge", "kitchen", "dining nook"],
+        min_u_m: -1.20,
+      }
+    : { enabled: false, label: "Whole house" };
+  await fetch("/api/patrol/geofence", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  pollState();
+}
+
+async function togglePatrol() {
+  await fetch("/api/patrol", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled: !autoPatrolOn }),
+  });
+  pollState();
+}
+
+async function toggleDDSD() {
+  await fetch("/api/ddsd/config", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled: !ddsdEnabled }),
+  });
+  pollState();
+}
+
+async function setEyes(pct) {
+  $("val-eyes").textContent = `${pct}%`;
+  await fetch("/api/eyes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ brightness: Number(pct) / 100.0, auto: false }),
+  });
+}
+
+async function setVolume(pct) {
+  $("val-vol").textContent = `${pct}%`;
+  await fetch("/api/settings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ beep_volume: Number(pct) / 100.0 }),
+  });
+}
+
+function showCmdReply(res) {
+  const el = $("cmd-reply");
+  el.style.display = "flex";
+  const isS2 = res.system === "S2" || res.route === "system2_llm";
+  const badge = isS2
+    ? `<span class="tag-sys S2">S2 NEON LLM</span>`
+    : `<span class="tag-sys S1">S1 QUICK</span>`;
+  let extra = "";
+  if (isS2 && res.plan && Array.isArray(res.plan.steps)) {
+    const stepNames = res.plan.steps.map(s => s.cmd).join(" → ");
+    const lat = res.plan.latency_ms ? `${(res.plan.latency_ms / 1000).toFixed(1)}s` : "";
+    extra = `<span style="font-family:var(--mono);font-size:11px;color:var(--s2)">[${lat} · steps: ${stepNames || "none"}]</span>`;
+  }
+  const safeReply = String(res.reply || "").replace(/</g, "&lt;");
+  el.innerHTML = `${badge} <strong style="color:var(--fg)">${safeReply}</strong> ${extra}`;
+}
+
+async function runGoal(goalId) {
+  const el = $("cmd-reply");
+  el.style.display = "flex";
+  el.innerHTML = `<span class="tag-sys ${goalId === 's2_consolidate' ? 'S2' : 'S1'}">${goalId === 's2_consolidate' ? 'S2' : 'S1'}</span> <span>Running goal: <strong>${goalId}</strong>…</span>`;
+  try {
+    const r = await fetch("/api/mind/goal", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ goal_id: goalId }),
+    });
+    if (r.ok) showCmdReply(await r.json());
+  } finally {
+    pollState();
+  }
+}
+
+async function quickText(text) {
+  $("cmd-input").value = text;
+  await submitInstruction(null, text);
+}
+
+async function submitInstruction(ev, overrideText) {
+  if (ev) ev.preventDefault();
+  const inp = $("cmd-input");
+  const text = (overrideText !== undefined ? overrideText : inp.value).trim();
+  if (!text) return;
+  const btn = $("cmd-send");
+  btn.disabled = true;
+  btn.textContent = "Routing…";
+  const el = $("cmd-reply");
+  el.style.display = "flex";
+  el.innerHTML = `<span class="tag-sys S2">THINKING</span> <span>Sending "<strong>${text.replace(/</g, "&lt;")}</strong>" (S1 quick check → S2 Neon LLM if custom)…</span>`;
+  try {
+    const r = await fetch("/api/mind/instruct", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    if (r.ok) {
+      const data = await r.json();
+      showCmdReply(data);
+      if (overrideText === undefined) inp.value = "";
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Send to Beni";
+    pollState();
+  }
+}
+
+async function triggerS2Unstick() {
+  const b = $("btn-s2-unstick");
+  b.disabled = true;
+  b.textContent = "Asking Neon…";
+  try {
+    await fetch("/api/system2/unstick", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ execute: false, reason: "dashboard_check" }),
+    });
+  } finally {
+    b.disabled = false;
+    b.textContent = "S2 Unstick Advice";
+    pollState();
+  }
+}
+
+// Push-first WebSocket state patcher (eliminates 650ms HTTP poll storms!) + 5s slow resync
+function applyWsEvent(msg) {
+  if (!msg || typeof msg !== "object") return;
+  if (msg.type === "state" && msg.state) {
+    render(msg.state);
+    return;
+  }
+  if (!lastState) {
+    pollState();
+    return;
+  }
+  let dirty = false;
+  if (msg.telemetry) { lastState.telemetry = msg.telemetry; dirty = true; }
+  if (msg.connection) { lastState.connection = msg.connection; dirty = true; }
+  if (msg.navigation) { lastState.navigation = msg.navigation; dirty = true; }
+  if (msg.mind) { lastState.mind = msg.mind; dirty = true; }
+  if (msg.system2) { lastState.system2 = msg.system2; dirty = true; }
+  if (msg.survey) { lastState.survey = msg.survey; dirty = true; }
+  if (msg.world) { lastState.world = msg.world; dirty = true; }
+  if (msg.floorplan) { lastState.floorplan_semantic = msg.floorplan; dirty = true; }
+  if (msg.localization) { lastState.localization = msg.localization; dirty = true; }
+  if (msg.eye_lighting) { lastState.eye_lighting = msg.eye_lighting; dirty = true; }
+  if (msg.settings) { lastState.settings = msg.settings; dirty = true; }
+  if (dirty) render(lastState);
+}
+
+function connectWS() {
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  const ws = new WebSocket(`${proto}//${location.host}/ws/droid`);
+  ws.onmessage = (ev) => {
+    try { applyWsEvent(JSON.parse(ev.data)); } catch {}
+  };
+  ws.onclose = () => setTimeout(connectWS, 2500);
+}
+
+pollState();
+setInterval(pollState, 5000);
+connectWS();
+</script>
+</body>
+</html>

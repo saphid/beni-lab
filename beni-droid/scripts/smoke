@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Deterministic simulator smoke: boots the service --offline, drives a short navigation,
+# and prints PASS/FAIL from the flight log. See scripts/smoke_sim.py.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[ -x .venv/bin/python ] || scripts/bootstrap
+# The service and the smoke client run under OS-enforced loopback-only networking.
+exec scripts/lib/offline-run .venv/bin/python scripts/smoke_sim.py "$@"

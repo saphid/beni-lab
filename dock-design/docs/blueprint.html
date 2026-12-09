@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0;
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .section { margin-bottom: 14px; }
+  .section-title {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+    margin: 0 0 8px 0;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 560px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+  .box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+  }
+  .stat-val {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--foreground);
+    font-family: var(--font-mono);
+  }
+  .stat-lbl {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-top: 2px;
+  }
+  .tabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .tab-btn {
+    background: var(--secondary);
+    color: var(--secondary-foreground);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .tab-btn.active {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    border-color: var(--primary);
+  }
+  .viewer {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px;
+  }
+  .viewer img {
+    display: block;
+    width: 100%;
+    max-height: 380px;
+    object-fit: contain;
+    border-radius: calc(var(--radius) - 2px);
+    background: #f5f5f5;
+  }
+  .viewer-cap {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  th, td {
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    color: var(--muted-foreground);
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+  }
+  .pill {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    font-family: var(--font-mono);
+  }
+  .pill-ok { background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--success); }
+  .pill-warn { background: color-mix(in srgb, var(--warning) 18%, transparent); color: var(--warning); }
+  svg text { font-family: var(--font-mono); }
+</style>
+</head>
+<body>
+
+<div class="section">
+  <div class="grid-3">
+    <div class="box">
+      <div class="stat-val">238 × 252 mm</div>
+      <div class="stat-lbl">1-Piece Baseplate (fits 256 mm bed)</div>
+    </div>
+    <div class="box">
+      <div class="stat-val">+37 / +33 mm</div>
+      <div class="stat-lbl">Standing Belly / Shin Pedestal Clearances</div>
+    </div>
+    <div class="box">
+      <div class="stat-val">45 W · 0 W Idle</div>
+      <div class="stat-lbl">IP2369 4S Charge · Folded Motors Off</div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-title">Interactive CAD Assembly Views (Official Open-Beni Meshes + BeniDock v1)</div>
+  <div class="tabs" id="viewTabs">
+    <button class="tab-btn active" data-idx="0">Docked Iso</button>
+    <button class="tab-btn" data-idx="1">Drive-In (Standing)</button>
+    <button class="tab-btn" data-idx="2">Docked (Folded)</button>
+    <button class="tab-btn" data-idx="3">Top-Down Envelope</button>
+    <button class="tab-btn" data-idx="4">Dock Only Iso</button>
+  </div>
+  <div class="viewer">
+    <img class="cad-img" data-idx="0" src="../renders/dock_v1_folded_iso.png" alt="Docked isometric view" />
+    <img class="cad-img" data-idx="1" style="display:none" src="../renders/dock_v1_standing_side.png" alt="Standing drive-in side view" />
+    <img class="cad-img" data-idx="2" style="display:none" src="../renders/dock_v1_folded_side.png" alt="Folded docked side view" />
+    <img class="cad-img" data-idx="3" style="display:none" src="../renders/dock_v1_top.png" alt="Top-down clearance envelope" />
+    <img class="cad-img" data-idx="4" style="display:none" src="../renders/dock_v1_iso.png" alt="Dock only isometric view" />
+    <div class="viewer-cap" id="cadCap">Folded charging pose: Beni's 54×69 mm flat belly seats on the 42 mm central pedestal, compressing the spring pogo pins + presence interlock switch while wheel motors power off (0 W).</div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-title">Electrical Safety Interlock &amp; Dual-Path Architecture</div>
+  <div class="box">
+    <svg viewBox="0 0 680 148" width="100%" height="148" role="img" aria-label="BeniDock electrical interlock diagram">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted-foreground)" />
+        </marker>
+      </defs>
+      <!-- Nodes -->
+      <rect x="6" y="18" width="112" height="52" rx="6" fill="var(--secondary)" stroke="var(--border)" />
+      <text x="62" y="40" text-anchor="middle" font-size="11" font-weight="700" fill="var(--foreground)">65W USB-C PD</text>
+      <text x="62" y="56" text-anchor="middle" font-size="10" fill="var(--muted-foreground)">Wall GaN Brick</text>
+
+      <line x1="118" y1="44" x2="144" y2="44" stroke="var(--muted-foreground)" stroke-width="1.6" marker-end="url(#arr)" />
+
+      <rect x="148" y="18" width="118" height="52" rx="6" fill="var(--secondary)" stroke="var(--border)" />
+      <text x="207" y="40" text-anchor="middle" font-size="11" font-weight="700" fill="var(--foreground)">CH224K Decoy</text>
+      <text x="207" y="56" text-anchor="middle" font-size="10" fill="var(--muted-foreground)">15V / 20V Fixed</text>
+
+      <line x1="266" y1="44" x2="292" y2="44" stroke="var(--muted-foreground)" stroke-width="1.6" marker-end="url(#arr)" />
+
+      <rect x="296" y="18" width="112" height="52" rx="6" fill="var(--secondary)" stroke="var(--warning)" />
+      <text x="352" y="38" text-anchor="middle" font-size="11" font-weight="700" fill="var(--foreground)">3A PPTC + TVS</text>
+      <text x="352" y="54" text-anchor="middle" font-size="10" fill="var(--warning)">P-MOSFET Gate</text>
+
+      <line x1="408" y1="44" x2="434" y2="44" stroke="var(--muted-foreground)" stroke-width="1.6" marker-end="url(#arr)" />
+
+      <rect x="438" y="18" width="106" height="52" rx="6" fill="var(--secondary)" stroke="var(--primary)" />
+      <text x="491" y="40" text-anchor="middle" font-size="11" font-weight="700" fill="var(--foreground)">5A Pogo Pins</text>
+      <text x="491" y="56" text-anchor="middle" font-size="10" fill="var(--primary)">0V When Empty</text>
+
+      <line x1="544" y1="44" x2="570" y2="44" stroke="var(--muted-foreground)" stroke-width="1.6" marker-end="url(#arr)" />
+
+      <rect x="574" y="18" width="100" height="52" rx="6" fill="var(--secondary)" stroke="var(--success)" />
+      <text x="624" y="38" text-anchor="middle" font-size="11" font-weight="700" fill="var(--foreground)">Beni IP2369</text>
+      <text x="624" y="54" text-anchor="middle" font-size="10" fill="var(--success)">power_bits 0x06</text>
+
+      <!-- Presence interlock feedback -->
+      <rect x="296" y="92" width="268" height="44" rx="6" fill="var(--secondary)" stroke="var(--border)" stroke-dasharray="4 3" />
+      <text x="430" y="111" text-anchor="middle" font-size="10" font-weight="600" fill="var(--foreground)">Weight Presence Switch + 500ms Debounce</text>
+      <text x="430" y="126" text-anchor="middle" font-size="9" fill="var(--muted-foreground)">Depressed by 1.8 kg folded Beni → enables MOSFET</text>
+      <line x1="352" y1="92" x2="352" y2="73" stroke="var(--warning)" stroke-width="1.5" marker-end="url(#arr)" />
+
+      <!-- Option B note -->
+      <rect x="6" y="92" width="260" height="44" rx="6" fill="var(--secondary)" stroke="var(--border)" />
+      <text x="136" y="111" text-anchor="middle" font-size="10" font-weight="600" fill="var(--foreground)">Option B Bolt-On Fallback</text>
+      <text x="136" y="126" text-anchor="middle" font-size="9" fill="var(--muted-foreground)">Rear 24-pin Mag USB-C PD (power_bits 0x0A)</text>
+    </svg>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-title">Verified Open-Beni Clearance Audit</div>
+  <div class="box" style="padding: 8px 12px;">
+    <table>
+      <thead>
+        <tr><th>Interface</th><th>Open-Beni Mesh</th><th>BeniDock v1</th><th>Margin</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Standing Belly → Pedestal Top</td><td><code>Z = 79.0 mm</code></td><td><code>Z = 42.0 mm</code></td><td><span class="pill pill-ok">+37.0 mm</span></td></tr>
+        <tr><td>Inner Shins (L2/R2) → Pedestal</td><td><code>±64.0 mm</code></td><td><code>±31.0 mm</code></td><td><span class="pill pill-ok">+33.0 mm/side</span></td></tr>
+        <tr><td>Tire Outer Span → Wheel Pocket</td><td><code>203.0 mm</code></td><td><code>208.0 mm</code></td><td><span class="pill pill-ok">+2.5 mm/side</span></td></tr>
+        <tr><td>Tire Outer Span → Entry Funnel</td><td><code>203.0 mm</code></td><td><code>238.0 mm</code></td><td><span class="pill pill-ok">±17.5 mm capture</span></td></tr>
+        <tr><td>Front Stereo Nose → Backboard</td><td><code>X = +68.1 mm</code></td><td><code>X = +82.0 mm</code></td><td><span class="pill pill-ok">+13.9 mm</span></td></tr>
+        <tr><td>Bottom Contact Pads → Pogo Insert</td><td><em>Not in OBJ</em></td><td><code>6g swap cartridge</code></td><td><span class="pill pill-warn">Caliper on unit</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  const caps = [
+    "Folded charging pose: Beni's 54×69 mm flat belly seats on the 42 mm central pedestal, compressing the spring pogo pins + presence interlock switch while wheel motors power off (0 W).",
+    "Drive-in approach (standing): flat belly clears the 42 mm pedestal by +37 mm (+58 mm in tall stance) while front cameras stare directly at the 80 mm + 40 mm ArUco backboard.",
+    "Docked side profile: fold() drops belly onto the 42 mm deck with front stereo nose +13.9 mm clear of the optical backboard.",
+    "Top-down clearance envelope (238 × 252 mm 1-piece print): ±17.5 mm entry funnel narrows to ±2.5 mm tire pockets; 62 mm pedestal sits inside the 128 mm shin tunnel.",
+    "Modular 4-part CAD assembly: Baseplate (slate), Pedestal (blue), 6g Caliper-Tuned Pogo Cartridge (amber), and Optical ArUco Tower."
+  ];
+  const imgs = document.querySelectorAll(".cad-img");
+  const cap = document.getElementById("cadCap");
+  document.getElementById("viewTabs").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-idx]");
+    if (!btn) return;
+    const idx = Number(btn.dataset.idx);
+    document.querySelectorAll("#viewTabs .tab-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    imgs.forEach(im => { im.style.display = Number(im.dataset.idx) === idx ? "block" : "none"; });
+    cap.textContent = caps[idx];
+  });
+</script>
+</body>
+</html>

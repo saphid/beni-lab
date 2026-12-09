@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Boot beni-droid against the built-in simulator, fully offline (never touches the robot,
+# LAN model hosts or System-2). UI: http://127.0.0.1:${BENI_DEV_PORT:-8495}/
+# Extra args are passed to `python -m beni_droid` (e.g. --log-level debug).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[ -x .venv/bin/python ] || scripts/bootstrap
+export BENI_DATA_DIR="${BENI_DATA_DIR:-$PWD/.dev-data}"
+exec .venv/bin/python -m beni_droid --offline --host 127.0.0.1 --port "${BENI_DEV_PORT:-8495}" "$@"
