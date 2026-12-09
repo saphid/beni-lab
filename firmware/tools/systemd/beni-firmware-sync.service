@@ -1,0 +1,14 @@
+[Unit]
+Description=Daily Mondo Beni firmware watcher and local archiver
+
+[Service]
+Type=oneshot
+# If BENI_PASSWORD_CMD shells out over ssh, avoid PrivateTmp=yes (it can break ssh's
+# /etc/ssh ownership check). Adjust the path below to wherever you checked this repo out.
+ExecStart=%h/beni-lab/tools/run_beni_firmware_sync.sh
+Environment=BENI_PYTHON_BIN=python3
+TimeoutStartSec=1800
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+UMask=0077

@@ -19,6 +19,10 @@ by Mondo Robotics.
   metric Frame-A map.
 - [`dock-design/`](dock-design/) holds the BeniDock charging dock, versions v1–v18. It has parametric CAD and build
   scripts, STLs, PCBs (gerbers, BOM and CPL for JLCPCB), interlock firmware, and design specs.
+- [`firmware/`](firmware/) is reverse-engineering research on Beni's own OTA firmware and encrypted control
+  protocol: interoperability tools (an MD-TS end-to-end client, telemetry decoder, offline virtual robot, firmware
+  verifier), the architecture and catalog analysis, and SHA-256 inventories. The vendor's firmware images are not
+  redistributed here; see [`firmware/README.md`](firmware/README.md).
 
 ## Architecture at a glance
 

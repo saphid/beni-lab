@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Mondo Beni firmware watcher and local archiver timer
+
+[Timer]
+OnCalendar=*-*-* 03:15:00 UTC
+Persistent=true
+RandomizedDelaySec=1800
+Unit=beni-firmware-sync.service
+
+[Install]
+WantedBy=timers.target

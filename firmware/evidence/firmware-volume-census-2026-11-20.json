@@ -1,0 +1,118 @@
+{
+  "A3-nand-256-md": {
+    "elf_machine": {
+      "183": 25
+    },
+    "entries": {
+      "-": 70,
+      "ELF": 25,
+      "d": 8,
+      "script": 23
+    }
+  },
+  "A3-nand-256-rootfs": {
+    "elf_machine": {
+      "183": 149
+    },
+    "entries": {
+      "-": 520,
+      "ELF": 149,
+      "d": 117,
+      "l": 543,
+      "script": 14
+    }
+  },
+  "A3-nand-256-system": {
+    "elf_machine": {
+      "183": 857
+    },
+    "entries": {
+      "-": 1770,
+      "ELF": 857,
+      "d": 273,
+      "l": 335,
+      "script": 111
+    }
+  },
+  "A3-nand-256-userdata": {
+    "elf_machine": {},
+    "entries": {}
+  },
+  "A3-nand-512-md": {
+    "elf_machine": {
+      "183": 25
+    },
+    "entries": {
+      "-": 70,
+      "ELF": 25,
+      "d": 8,
+      "script": 23
+    }
+  },
+  "A3-nand-512-rootfs": {
+    "elf_machine": {
+      "183": 149
+    },
+    "entries": {
+      "-": 520,
+      "ELF": 149,
+      "d": 117,
+      "l": 543,
+      "script": 14
+    }
+  },
+  "A3-nand-512-system": {
+    "elf_machine": {
+      "183": 857
+    },
+    "entries": {
+      "-": 1770,
+      "ELF": 857,
+      "d": 273,
+      "l": 335,
+      "script": 111
+    }
+  },
+  "A3-nand-512-userdata": {
+    "elf_machine": {},
+    "entries": {}
+  },
+  "X5-hbre": {
+    "elf_machine": {
+      "183": 199,
+      "94": 3
+    },
+    "entries": {
+      "-": 277,
+      "ELF": 202,
+      "d": 8,
+      "l": 171,
+      "script": 1
+    }
+  },
+  "X5-mondo": {
+    "elf_machine": {
+      "183": 311,
+      "62": 2
+    },
+    "entries": {
+      "-": 1234,
+      "ELF": 313,
+      "d": 207,
+      "l": 201,
+      "script": 74
+    }
+  },
+  "X5-system": {
+    "elf_machine": {
+      "183": 1008
+    },
+    "entries": {
+      "-": 1837,
+      "ELF": 1008,
+      "d": 242,
+      "l": 610,
+      "script": 132
+    }
+  }
+}
