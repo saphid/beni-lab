@@ -60,9 +60,12 @@ mid-era `sisyphus` builds are already gone from the vendor CDN) is **not in this
 size and copyright reasons. It is hosted separately:
 
 <!-- FIRMWARE_ARCHIVE_LINK -->
-_Download link: to be added._
+**Google Drive (anyone with the link):**
+<https://drive.google.com/drive/folders/1a8axEwQSr1b8TdPzMV4dVqLPYxow3NVJ>
 
-Every file's SHA-256 is in the inventories above, so a download can be verified independently.
+One subfolder per build, each with the firmware `.zip`, its `provenance.json`, and the `0000`
+release manifest. Every file's SHA-256 is in the inventories above, so any download can be
+verified independently (`provenance.json` carries the archiver's recorded digest).
 
 ## Status
 
