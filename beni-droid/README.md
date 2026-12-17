@@ -52,3 +52,16 @@ scripts/verify      # lint + motor-axis ratchet + offline tests
 scripts/dev         # service against the simulator, offline, http://127.0.0.1:8495/
 scripts/smoke       # simulator navigation smoke test
 ```
+
+### Passive grid review
+
+For a recorded 5 cm world grid, keep one `GridReview` per recording. Poses use metres and counterclockwise radians. Pass monotonic seconds and a stable coordinate frame ID. Change that ID on a localization reset.
+
+```python
+from beni_droid.grid_review import GridReview
+
+review = GridReview()
+summary = review.add("session-a", 1.0, (0.0, 0.0, 0.0), [(4, 2)], [])
+```
+
+The last two inputs are occupied cells and independently observed contour cells, both integer index pairs. Each cell centre must be within one metre when observed. A private LocalObstacleMemory tracks recent depth evidence. The segment summary counts distinct cells and cells seen from multiple bearing bins. A gap over 3.5 s starts a new segment. The last 256 samples support reciprocal contour checks after an excursion. A circuit also requires one signed revolution in either direction. These are diagnostics only. Sparse yaw sampling can alias turns, and repeated rolling-grid observations can share stale geometry. The reviewer never moves the robot, changes poses or treats missing observations as free space.
