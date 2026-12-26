@@ -877,8 +877,8 @@ class NebiSink:
         from beni_droid.plant_id import apply_gear_field, posture_is_safe
 
         if pin is not None and hasattr(joy, "posture"):  # physical plant frame: MotionCore's own bits, nothing else
-            for field, value in pin.items():
-                apply_gear_field(joy, field, int(value))
+            for gear_field, value in pin.items():
+                apply_gear_field(joy, gear_field, int(value))
             self.last_gear_bits = dict(gear_bits)
             return
         if frame.restore_gear is not None and hasattr(joy, "posture"):

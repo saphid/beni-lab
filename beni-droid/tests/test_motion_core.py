@@ -185,17 +185,19 @@ def test_plant_table_load_override_and_select(tmp_path: Any) -> None:
 
 
 def test_target_maps_through_plant_inverse_and_channels() -> None:
-    core, sink, st = _core()
+    clk = Clock()
+    core, _, st = _core(clock=clk)
     st["surface"] = ("rug", 0)
     lease = core.acquire("nav", bind_task=False)
-    core.set_target(0.0, 30.0, lease=lease)  # pivot left at the rug table's max
-    clk = 1000.0
-    for i in range(40):
-        f = core.step(clk + i * 0.02)
+    for _ in range(40):
+        clk.t += 0.02
+        assert core.set_target(0.0, 30.0, lease=lease)  # pivot left at the rug table's max
+        f = core.step()
     assert f.ly == 0.0 and f.rx == 0.0  # physical: steering on lx
     assert f.lx == pytest.approx(-1.0)  # +omega (left) = negative turn stick with yaw_sign 1
     st["physical"] = False
-    f = core.step(clk + 1.0)
+    clk.t += 0.02
+    f = core.step()
     assert f.lx == 0.0 and f.rx == pytest.approx(-1.0)
 
 
