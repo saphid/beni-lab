@@ -226,7 +226,11 @@ class RoomScannerEngine:
                 if file_path.is_file() and not file_path.name.endswith(".tmp"):
                     if file_path.parent.name == "thumbs":
                         continue
-                    zf.write(file_path, arcname=str(file_path.relative_to(scan_dir)))
+                    # Small JPEGs can be nearly blank frames that still compress well.
+                    compression = None
+                    if file_path.suffix.lower() in {".jpg", ".jpeg"} and file_path.stat().st_size >= 64 * 1024:
+                        compression = zipfile.ZIP_STORED
+                    zf.write(file_path, arcname=str(file_path.relative_to(scan_dir)), compress_type=compression)
         return buf.getvalue()
 
     # ------------------------------------------------------------------ lifecycle

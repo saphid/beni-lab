@@ -41,6 +41,34 @@ def test_ui_health_and_diagnostics(tmp_path: Path) -> None:
         assert "os_wifi_switch" in d
 
 
+def test_scan_export_stores_large_jpegs_and_compresses_other_files(tmp_path: Path) -> None:
+    scan = tmp_path / "sweep"
+    files = {
+        "frames/frame_0001.jpg": b"frame" * 20_000,
+        "frames/frame_0002.jpg": b"blank",
+        "panoramas/station_01_pano.JPEG": b"panorama" * 20_000,
+        "manifest.json": b'{"scan_id": "sweep"}',
+        "pointcloud.json": b'{"points": [' + b"0," * 50_000 + b"0]}",
+    }
+    for name, data in {**files, "thumbs/frame_0001.jpg": b"thumb", "manifest.json.tmp": b"pending"}.items():
+        path = scan / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+
+    with TestClient(create_app(scans_dir=tmp_path)) as client:
+        response = client.get("/api/scans/sweep/export.zip")
+    assert response.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        assert archive.namelist() == sorted(files)
+        for name, data in files.items():
+            assert archive.read(name) == data
+        assert archive.getinfo("frames/frame_0001.jpg").compress_type == zipfile.ZIP_STORED
+        assert archive.getinfo("frames/frame_0002.jpg").compress_type == zipfile.ZIP_DEFLATED
+        assert archive.getinfo("panoramas/station_01_pano.JPEG").compress_type == zipfile.ZIP_STORED
+        assert archive.getinfo("manifest.json").compress_type == zipfile.ZIP_DEFLATED
+        assert archive.getinfo("pointcloud.json").compress_type == zipfile.ZIP_DEFLATED
+
+
 def test_simulator_connect_panorama_360_and_exports(tmp_path: Path) -> None:
     app = create_app(start_simulator=False, scans_dir=tmp_path / "scans")
     with TestClient(app) as client:
