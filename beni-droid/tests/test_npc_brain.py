@@ -54,6 +54,27 @@ def test_npc_sqlite_persistence_and_decaying_beliefs(tmp_path: Path) -> None:
     d2.close()
 
 
+def test_belief_updates_only_read_missing_profile_fields(tmp_path: Path) -> None:
+    npc = NpcDirector(tmp_path)
+    try:
+        update = npc.blackboard.update_person_belief
+        update("pat", display_name="Saved", role="guest", now=1000.0)
+        statements: list[str] = []
+        npc.memory._conn.set_trace_callback(statements.append)
+
+        # Inside the write throttle, a complete video update needs no database access.
+        live = update("pat", display_name="Live", role="family_adult", now=1001.0)
+        assert live and (live.display_name, live.role) == ("Live", "family_adult")
+        assert statements == []
+
+        by_name = update("pat", display_name="New", now=1002.0)
+        assert by_name and (by_name.display_name, by_name.role) == ("New", "guest")
+        by_role = update("pat", role="family_adult", now=1003.0)
+        assert by_role and (by_role.display_name, by_role.role) == ("Saved", "family_adult")
+    finally:
+        npc.close()
+
+
 def test_npc_interruptible_goal_stack_pause_resume_and_stop(tmp_path: Path) -> None:
     npc = NpcDirector(tmp_path)
     rose_vid = {"identity": "rose", "tier": "family", "speaker_id": "rose", "speaker_name": "Rose", "speaker_role": "family_adult"}
