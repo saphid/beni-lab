@@ -662,7 +662,6 @@
 
 <script>
 let lastState = null;
-let lastAruco = null;
 let streamAttached = false;
 let autoPatrolOn = false;
 let ddsdEnabled = true;
@@ -700,7 +699,7 @@ function attachCameraStream(connected) {
   }
 }
 
-function renderMap(st, aruco) {
+function renderMap(st) {
   const svg = $("minimap");
   const fp = st.floorplan_semantic || {};
   const axis = fp.house_axis_deg || 76.0;
@@ -776,7 +775,7 @@ function renderMap(st, aruco) {
   }
 
   // Mapped ArUco tags
-  const mapped = (aruco && aruco.mapped_tags) || {};
+  const mapped = st.localization?.aruco?.mapped_tags || {};
   for (const [tid, t] of Object.entries(mapped)) {
     const [u, v] = worldToUV(t.x_m, t.y_m, axis);
     out += `<rect x="${px(u)-6}" y="${py(v)-6}" width="12" height="12" rx="2" fill="#f59e0b" stroke="#0b0f17" stroke-width="1.5" />`;
@@ -1009,21 +1008,14 @@ function render(st) {
     `).join("");
   }
 
-  renderMap(st, lastAruco);
+  renderMap(st);
 }
 
 async function pollState() {
   try {
-    const [r1, r2] = await Promise.all([
-      fetch("/api/state"),
-      fetch("/api/aruco/tags"),
-    ]);
-    if (r2.ok) {
-      const aj = await r2.json();
-      lastAruco = aj.aruco || null;
-    }
-    if (r1.ok) {
-      render(await r1.json());
+    const response = await fetch("/api/state");
+    if (response.ok) {
+      render(await response.json());
     }
   } catch (e) {
     $("conn-sub").textContent = "Server reconnecting…";

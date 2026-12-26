@@ -379,7 +379,12 @@ def test_system2_rest_endpoints_and_mini_map_png(tmp_path: Path) -> None:
         assert g_resp.status_code == 200
         assert g_resp.json()["geofence"]["enabled"] is True
 
+        # The Mind minimap gets tag positions from the regular state response.
+        tag = client.post("/api/aruco/tags", json={"id": 17, "x_m": 1.5, "y_m": -0.5})
+        assert tag.status_code == 200
         st = client.get("/api/state").json()
+        marker = st["localization"]["aruco"]["mapped_tags"]["17"]
+        assert (marker["x_m"], marker["y_m"]) == (1.5, -0.5)
         assert "mind" in st
         assert st["mind"]["geofence"]["enabled"] is True
         assert "Lounge & Kitchen" in st["mind"]["goal"] or "Waiting" in st["mind"]["goal"]
