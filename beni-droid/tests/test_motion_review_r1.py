@@ -184,24 +184,27 @@ def test_r2_dispatch_fence_between_compute_and_send() -> None:
 
 
 def test_r3_reversal_through_a_person_never_emits_forward() -> None:
-    core, link, sess, st = _owner_core()
+    t = 1000.0
+    core, link, sess, st = _owner_core(clock=lambda: t)
     link.is_physical, link.active_flow = False, "simulator"  # short plant latency: the slew really crosses zero
     lease = core.acquire("nav", bind_task=False)
-    t = 1000.0
     for _ in range(40):  # cruise forward at 0.4 m/s on a clear path
         t += 0.02
-        core.set_target(0.4, 0.0, lease=lease)
-        core.clock = lambda t=t: t
-        core.step(t)
-    assert core.last_frame.ly > 0.0
-    st["targets"] = [_person(0.5, 2.0)]  # someone steps in front; the producer now asks to back off
-    n0 = len(sess.words)
+        assert core.set_target(0.4, 0.0, lease=lease)
+        core.step()
+    # The recorder appends after the socket send. Change the scene between ticks so an in-flight cruise
+    # frame cannot land in the reversal trace.
+    with core._lock:
+        assert core.last_frame.ly > 0.0
+        n0 = len(sess.words)
+        st["targets"] = [_person(0.5, 2.0)]
     for _ in range(30):
         t += 0.02
-        core.set_target(-0.4, 0.0, lease=lease)
-        core.clock = lambda t=t: t
-        core.step(t)
-    assert all(fr.ly <= 0.0 for _, fr, _ in sess.frames()[n0:]), "a forward stick went out with a person ahead"
+        assert core.set_target(-0.4, 0.0, lease=lease)
+        core.step()
+    reversal = sess.frames()[n0:]
+    assert all(fr.ly <= 0.0 for _, fr, _ in reversal), "a forward stick went out with a person ahead"
+    assert any(fr.ly < 0.0 for _, fr, _ in reversal), "the robot never backed away"
 
 
 def test_r3_tiny_raw_translation_is_vetoed_too() -> None:

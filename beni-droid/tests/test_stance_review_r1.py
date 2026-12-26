@@ -107,13 +107,6 @@ def test_r1_a_replacement_client_while_tilted_never_gets_the_previous_clients_he
 # ---------------------------------------------------------------------------
 
 
-def _reconnect(core: MotionCore, ep: Any) -> float:
-    _on_motor(core, ep._close_on_motor)
-    t = time.monotonic()
-    _on_motor(core, lambda: ep._connect_on_motor(2.0, 3, False))  # nebi's handshake heartbeat goes out here
-    return t
-
-
 @pytest.mark.asyncio
 async def test_r2_same_endpoint_reconnect_first_handshake_word_has_the_default_height() -> None:
     core, link, sess = _owner()
@@ -125,9 +118,14 @@ async def test_r2_same_endpoint_reconnect_first_handshake_word_has_the_default_h
         core.release(lease)
         await asyncio.sleep(0.05)
         latch = int(ep.wire_latch)
-        t_re = _reconnect(core, ep)
+        _on_motor(core, ep._close_on_motor)
+        closing_sn = ep.last_sent_sn
+        assert await _wait(lambda: any(a.sn == closing_sn and is_neutral_word(a.word) for a in sess.robot.snapshot()))
+        t_re = time.monotonic()
+        _on_motor(core, lambda: ep._connect_on_motor(2.0, 3, False))
         assert await _wait(lambda: bool(sess.robot.snapshot(since=t_re)))
         first = sess.robot.snapshot(since=t_re)[0]  # the handshake heartbeat, before MotionCore's first tick
+        assert first.sn == 0
         assert _raw_height(first.word) == RAW_DEFAULT, f"handshake word carried raw height {_raw_height(first.word)}"
         assert (first.word >> 59) & 1 == latch  # the confirmed stand/fold latch is preserved
         assert await _wait(lambda: len(sess.robot.snapshot(since=t_re)) >= 5)
