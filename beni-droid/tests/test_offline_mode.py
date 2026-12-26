@@ -95,6 +95,45 @@ def test_offline_app_endpoints_skip_real_io(tmp_path: Path, monkeypatch: pytest.
 
 
 @pytest.mark.asyncio
+async def test_idle_work_only_runs_while_connected(tmp_path: Path) -> None:
+    import asyncio
+    import time
+    from unittest.mock import Mock, patch
+
+    from beni_droid.app import DroidRuntime
+
+    runtime = DroidRuntime(DroidConfig(data_dir=tmp_path).apply_offline_profile())
+    runtime._last_user_activity_ts = time.monotonic() - 60
+    link = Mock(spec=DroidRobotLink, is_physical=False, connected=False)
+    link.get_latest_jpeg.return_value = None
+    link.telemetry_summary.side_effect = lambda: {"connected": link.connected}
+    ticks = iter([False, True, False])
+    idle_calls: list[bool] = []
+    sleep = asyncio.sleep
+
+    async def next_tick(delay: float) -> None:
+        await sleep(0)  # Let the previous tick's scheduled work run before changing the link.
+        connected = next(ticks, None)
+        if connected is None:
+            raise asyncio.CancelledError
+        link.connected = connected
+
+    async def record_idle() -> None:
+        idle_calls.append(link.connected)
+
+    try:
+        with (
+            patch.object(runtime, "link", link),
+            patch.object(runtime.executor, "idle_tick", record_idle),
+            patch.object(asyncio, "sleep", next_tick),
+        ):
+            await runtime._telemetry_loop()
+        assert idle_calls == [True]
+    finally:
+        await runtime.shutdown()
+
+
+@pytest.mark.asyncio
 async def test_offline_mode_never_uses_cloud_stt_or_llm_even_after_settings_change(tmp_path: Path) -> None:
     import httpx
 
