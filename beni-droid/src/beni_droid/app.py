@@ -2125,6 +2125,7 @@ class DroidRuntime:
                     self._spawn(_run_mic_wd(), "robot-mic-watchdog")
                 if (
                     self.config.idle_life_enabled
+                    and self.link.connected
                     and not self._idle_tick_inflight
                     and not self.executor.busy
                     and not self.executor._nav_state.get("active")
