@@ -187,12 +187,21 @@ def _drop_neutrals_after_motion(client: Any) -> None:
 
     def set_axes(**kw: float) -> int:
         seq = orig(**kw)
-        if any(abs(v) > 0 for v in kw.values()):
+        if any(abs(v) > 0 for k, v in kw.items() if k != "height"):
             moved["v"] = True
             return seq
         return 0 if moved["v"] else seq
 
     client.motion.set_axes = set_axes
+
+
+def test_dropped_neutral_requires_motion_even_when_height_is_set() -> None:
+    client = SimpleNamespace(motion=FakeMotion(FakeTel()))
+    _drop_neutrals_after_motion(client)
+    assert client.motion.set_axes(height=16 / 31) > 0
+    assert client.motion.set_axes(ly=0.0) > 0
+    assert client.motion.set_axes(ly=0.4) > 0
+    assert client.motion.set_axes(ly=0.0, height=16 / 31) == 0
 
 
 async def _sysid(ex: Any, client: Any, guard: PlantGuard, sched: list[Jog] = SHORT, limits: PlantLimits = LIMITS,

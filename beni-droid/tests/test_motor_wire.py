@@ -15,6 +15,7 @@ remaining bound: a stale moving word can be applied for at most one tick plus th
 from __future__ import annotations
 
 import asyncio
+import gc
 import json
 import os
 import random
@@ -64,6 +65,8 @@ async def wire_trials(*, phases: int = PHASES, block_app_loop: bool = True, seed
 
     from beni_droid.motion_core import prefer_motor_latency
 
+    # Collect cycles left by earlier tests before timing the motor loop. GC stays enabled during the trials.
+    gc.collect()
     robot = Robot()
     link = Link(physical=True)
     core = MotionCore(link, targets=list, stop_gen=lambda: 0)
