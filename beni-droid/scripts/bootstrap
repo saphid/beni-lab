@@ -5,7 +5,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 if command -v uv >/dev/null 2>&1; then
   uv venv --allow-existing .venv
-  uv pip install --python .venv/bin/python -e '.[dev]'
+  # offline-run disables bytecode writes. Precompile newly installed dependencies
+  # so sandboxed pytest processes and their children can reuse the bytecode.
+  uv pip install --compile-bytecode --python .venv/bin/python -e '.[dev]'
 else
   python3 -m venv .venv
   .venv/bin/pip install -q -e '.[dev]'

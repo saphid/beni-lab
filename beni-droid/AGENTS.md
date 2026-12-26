@@ -5,6 +5,7 @@ Companion runtime for Beni (LZ110 wheeled-leg robot). The LIVE service runs on y
 ## Commands (from `beni-droid/`)
 - `scripts/bootstrap` — create `.venv` with dev deps (fresh clone or worktree).
 - `scripts/verify` — ruff + single-motor-writer check + no-firmware-follow check + sandboxed offline pytest. Must exit 0 before you commit (~95 s).
+- During iteration, pass related pytest paths together to share the scans and sandbox startup, e.g. `scripts/verify tests/test_network_guard.py tests/test_offline_mode.py`. This checks only the selected tests.
 - `scripts/dev` — service against the simulator, offline: http://127.0.0.1:8495/ (data in `.dev-data/`).
 - `scripts/smoke` — boots the sim service, turns 180° (the sim has a person ~2 m ahead), drives 0.8 m, prints PASS/FAIL from the flight log. `scripts/smoke --scenario follow` follows the sim person (id 101) as the example roster's owner and checks the per-tick follow log (`nav_logs/follow_*.jsonl`).
 - `scripts/gear_probe.py`, `scripts/sysid.py` — thin clients of the service's `POST /api/plant/{gear_probe,sysid}`. Dry run unless `--execute --url`. Add `--allow-simulator` for the offline service. `sysid.py analyze` works offline. The gear probe is simulator-only.
