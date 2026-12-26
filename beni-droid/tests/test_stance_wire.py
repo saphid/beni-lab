@@ -152,6 +152,13 @@ class Rig:
             await asyncio.sleep(0.003)
         raise AssertionError(f"sn {sn} never arrived")
 
+    async def close_and_wait(self) -> None:
+        """Receive the old connection's closing neutral before the next handshake reuses sequence numbers."""
+        self.on_motor(self.ep._close_on_motor)
+        sn, word, via = self.sent[-1]
+        assert via and is_neutral_word(word)
+        assert (await self.wait_sn(sn)).word == word
+
     def after(self, sn: int, since: float = 0.0) -> list[Any]:
         """Arrivals from the one with `sn` on (arrival order, this connection)."""
         arr = self.arrivals(since)
@@ -298,7 +305,7 @@ async def test_4_reconnect_closing_word_keeps_the_delivered_height_then_everythi
     rig = Rig()
     try:
         lease = await rig.raised(29)
-        rig.on_motor(rig.ep._close_on_motor)
+        await rig.close_and_wait()
         _sn, closing, _via = rig.sent[-1]
         assert is_neutral_word(closing) and raw(closing) == 29  # the closing neutral: the height delivered on that generation
         n, t_re = len(rig.sent), time.monotonic()
@@ -368,7 +375,7 @@ async def test_6_operator_height_survives_stop_and_release_not_a_new_connection(
             await _settle()
             assert all(raw(a.word) == D for a in rig.after(sn))
         else:
-            rig.on_motor(rig.ep._close_on_motor)
+            await rig.close_and_wait()
             assert raw(rig.sent[-1][1]) == 25  # the closing neutral: the delivered height
             t_re = time.monotonic()
             rig.on_motor(lambda: rig.ep._connect_on_motor(2.0, 3, False))
@@ -634,6 +641,8 @@ async def test_10_property_every_word_is_the_height_function(seed: int) -> None:
             log.append((i0, i1, expect_words, want, m.tilt, tilt_raw))
             await asyncio.sleep(rnd.choice((0.0, 0.005, 0.03, 0.06)))  # background ticks and heartbeats meanwhile
         await _settle()
+        # Rig records each send before transmission. Snapshot arrivals first so a later tick cannot look unsent.
+        received = Counter((a.sn, a.word) for a in rig.arrivals())
         sent = list(rig.sent)
         for k, (i0, i1, expect_words, want, tilted, traw) in enumerate(log):
             end = log[k + 1][0] if k + 1 < len(log) else len(sent)
@@ -645,7 +654,6 @@ async def test_10_property_every_word_is_the_height_function(seed: int) -> None:
             assert got and set(got) == {want}, (seed, k, want, got)
             if tilted:
                 assert want == traw, (seed, k, want, traw)  # unchanged while tilted
-        received = Counter((a.sn, a.word) for a in rig.arrivals())
         assert not received - Counter((sn, w) for sn, w, _t in sent)  # the robot got nothing we did not check
     finally:
         rig.core.close()
@@ -730,7 +738,7 @@ async def test_12_delivered_echoes_set_the_wire_height_before_the_first_delivere
     rig = Rig()
     try:
         await _settle(0.1)
-        rig.on_motor(rig.ep._close_on_motor)
+        await rig.close_and_wait()
         orig_ack = rig.ep.inner._on_udp_datagram
 
         def _on_datagram(data: bytes, addr: Any) -> None:
@@ -744,11 +752,11 @@ async def test_12_delivered_echoes_set_the_wire_height_before_the_first_delivere
         rig.on_motor(lambda: rig.ep._connect_on_motor(2.0, 3, False))
         assert rig.core.set_operator_height(h(29))
         await _settle(0.5)  # >= 2 nebi heartbeats
+        arr = rig.arrivals(t_re)
         ticks = [w for _sn, w, via in rig.sent[n:] if via]
         echoes = [(sn, w) for sn, w, via in rig.sent[n:] if not via]
         assert 29 in {raw(w) for w in ticks}  # MotionCore did command 29: never delivered
         assert len(echoes) >= 3 and {raw(w) for _sn, w in echoes} == {D}
-        arr = rig.arrivals(t_re)
         assert arr and [raw(a.word) for a in arr] == [D] * len(arr)  # the robot only ever got 16
         assert {a.sn for a in arr} <= {sn for sn, _w in echoes}
         assert rig.ep.wire_height == pytest.approx(h(D))
@@ -1077,7 +1085,7 @@ async def test_17_paused_pilot_never_restores_a_stale_height_after_reconnect() -
         pinched = {raw(a.word) for a in rig.arrivals()} - {D}
         assert pinched, "the pinch never reached the robot"
         await hub.handle_drive(object(), proc.process([], now=1.1))  # lift: the pilot pauses
-        rig.on_motor(rig.ep._close_on_motor)
+        await rig.close_and_wait()
         t_re = time.monotonic()
         rig.on_motor(lambda: rig.ep._connect_on_motor(2.0, 3, False))
         rig.link.connection_gen += 1
