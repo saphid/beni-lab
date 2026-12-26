@@ -815,12 +815,16 @@ class NpcBlackboard:
         due.sort(key=lambda d: -float(d.get("age_s", 0.0)))
         return due
 
-    def all_person_beliefs(self, *, now: float | None = None) -> list[dict[str, Any]]:
+    def all_person_beliefs(
+        self, *, now: float | None = None, people: list[dict[str, Any]] | None = None
+    ) -> list[dict[str, Any]]:
         """Complete household roster with live VISIBLE / ASSUMED_AT_LKP / UNKNOWN states & activities."""
         t = time.time() if now is None else float(now)
         out: list[dict[str, Any]] = []
         seen: set[str] = set()
-        for row in self.memory.list_people():
+        if people is None:
+            people = self.memory.list_people()
+        for row in people:
             pid = str(row["person_id"]).strip().lower()
             seen.add(pid)
             if pid in self.person_beliefs:
@@ -1231,11 +1235,12 @@ class NpcDirector:
 
     def snapshot(self, *, now: float | None = None) -> dict[str, Any]:
         t = time.time() if now is None else now
+        people = self.memory.list_people()
         return {
             "goals": self.goals.snapshot(),
             "beliefs": {pid: b.to_dict(t) for pid, b in self.blackboard.person_beliefs.items()},
-            "household_beliefs": self.blackboard.all_person_beliefs(now=t),
-            "people": self.memory.list_people(),
+            "household_beliefs": self.blackboard.all_person_beliefs(now=t, people=people),
+            "people": people,
             "recent_episodes": self.memory.recent_episodes(10),
             "facts": self.memory.list_facts(10),
         }

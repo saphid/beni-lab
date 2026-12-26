@@ -75,6 +75,25 @@ def test_belief_updates_only_read_missing_profile_fields(tmp_path: Path) -> None
         npc.close()
 
 
+def test_snapshot_reads_roster_once_and_keeps_live_beliefs(tmp_path: Path) -> None:
+    npc = NpcDirector(tmp_path)
+    try:
+        npc.blackboard.update_person_belief("pat", x_m=1.0, now=1000.0)
+        npc.blackboard.update_person_belief("pat", x_m=2.0, now=1001.0)
+        statements: list[str] = []
+        npc.memory._conn.set_trace_callback(statements.append)
+        snap = npc.snapshot(now=1002.0)
+
+        people = {p["person_id"]: p for p in snap["people"]}
+        beliefs = {b["person_id"]: b for b in snap["household_beliefs"]}
+        assert people["pat"]["last_x_m"] == 1.0
+        assert beliefs["pat"]["x_m"] == 2.0
+        assert beliefs["rose"]["source"] == "persisted_memory"
+        assert sum("FROM npc_people" in sql for sql in statements) == 1
+    finally:
+        npc.close()
+
+
 def test_npc_interruptible_goal_stack_pause_resume_and_stop(tmp_path: Path) -> None:
     npc = NpcDirector(tmp_path)
     rose_vid = {"identity": "rose", "tier": "family", "speaker_id": "rose", "speaker_name": "Rose", "speaker_role": "family_adult"}
