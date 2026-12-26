@@ -595,7 +595,7 @@ class NpcBlackboard:
             return None
         pid = canon
         t = time.time() if now is None else now
-        sheet = self.memory.get_person(pid)
+        sheet = None if display_name and role else self.memory.get_person(pid)
         disp = display_name or (sheet["display_name"] if sheet else pid.title())
         rl = role or (sheet["role"] if sheet else "guest")
         prev = self.person_beliefs.get(pid)
