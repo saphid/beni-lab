@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-import asyncio
 import io
+import json
+import os
 import time
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -39,6 +41,50 @@ def test_ui_health_and_diagnostics(tmp_path: Path) -> None:
         assert "hostname" in d
         assert "bluetooth" in d
         assert "os_wifi_switch" in d
+
+
+def test_scan_list_reuses_only_unchanged_manifests(tmp_path: Path) -> None:
+    scanner = create_app(scans_dir=tmp_path).state.scanner
+    for name in ("saved", "active"):
+        scan = tmp_path / name
+        scan.mkdir()
+        (scan / "manifest.json").write_text('{"frames":[{"filename":"a.jpg"}]}', encoding="utf-8")
+
+    rows = scanner.list_scans()
+    assert [row["cover_frame"] for row in rows] == ["a.jpg", "a.jpg"]
+    rows[0]["cover_frame"] = "caller edit"
+    floorplan = tmp_path / "saved" / "floorplan.png"
+    floorplan.touch()
+    manifest = tmp_path / "active" / "manifest.json"
+    replacement = manifest.with_suffix(".json.tmp")
+    replacement.write_text('{"frames":[{"filename":"b.jpg"}]}', encoding="utf-8")
+    stamp = manifest.stat().st_mtime_ns
+    os.utime(replacement, ns=(stamp, stamp))
+    replacement.replace(manifest)
+
+    with patch("json.loads", wraps=json.loads) as decode:
+        rows = scanner.list_scans()
+    assert decode.call_count == 1
+    assert [(r["scan_id"], r["cover_frame"], r["has_floorplan"]) for r in rows] == [
+        ("saved", "a.jpg", True),
+        ("active", "b.jpg", False),
+    ]
+    floorplan.unlink()
+    assert not scanner.list_scans()[0]["has_floorplan"]
+
+
+def test_scan_list_drops_invalid_and_removed_manifests(tmp_path: Path) -> None:
+    scanner = create_app(scans_dir=tmp_path).state.scanner
+    manifest = tmp_path / "scan" / "manifest.json"
+    manifest.parent.mkdir()
+    manifest.write_text("{}", encoding="utf-8")
+    assert scanner.list_scans()[0]["frame_count"] == 0
+    manifest.write_text("{", encoding="utf-8")
+    assert scanner.list_scans() == []
+    manifest.write_text('{"frames":[{"filename":"new.jpg"}]}', encoding="utf-8")
+    assert scanner.list_scans()[0]["frame_count"] == 1
+    manifest.unlink()
+    assert scanner.list_scans() == []
 
 
 def test_scan_export_stores_large_jpegs_and_compresses_other_files(tmp_path: Path) -> None:
