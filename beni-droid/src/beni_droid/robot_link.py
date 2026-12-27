@@ -733,7 +733,9 @@ class DroidRobotLink:
         self.stage_detail = "Disconnected"
 
     async def shutdown(self) -> None:
-        await self.disconnect()
+        async with self._lock:
+            await self._disconnect_locked()
+            await asyncio.to_thread(self.video_hub.close)
 
     def telemetry_summary(self) -> dict[str, Any]:
         if not self.connected or self.client is None:
