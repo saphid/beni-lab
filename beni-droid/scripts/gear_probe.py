@@ -29,7 +29,7 @@ import sys
 from pathlib import Path
 
 from beni_droid.plant_client import PlantClient
-from beni_droid.plant_id import gear_probe_dry_frames
+from beni_droid.plant_id import gear_probe_dry_frames, read_gear_bits
 
 
 def _print_dry_run() -> None:
@@ -68,13 +68,29 @@ def _wire_word(h: object) -> int | None:
 
 def _step_evidence_problem(name: str, s: dict) -> str:
     """Why one step's record is not wire evidence ("" = it is)."""
-    if _wire_word(((s.get("sent") or {}).get("last") or {}).get("hex")) is None:
+    sent = s.get("sent")
+    if not isinstance(sent, dict):
         return f"{name}: no sent wire word"
-    if _int(s.get("frames_sent")) < 1:
-        return f"{name}: no frame sent"
+    positions = ("first", "last") if "first" in sent else ("last",)
+    for position in positions:
+        frame = sent.get(position)
+        word = _wire_word(frame.get("hex")) if isinstance(frame, dict) else None
+        if word is None:
+            return f"{name}: no {position} wire word"
+        bits = read_gear_bits(word)
+        field = s.get("field")
+        if name != "baseline" and (not isinstance(field, str) or bits.get(field) != _int(s.get("value"))):
+            return f"{name}: {position} wire word disagrees with step"
+        requested = s.get("requested", bits)
+        if not isinstance(requested, dict) or any(_int(requested.get(k)) != v for k, v in bits.items()):
+            return f"{name}: {position} wire word disagrees with request"
+        if any(_int(frame.get(k, v)) != v for k, v in bits.items()):
+            return f"{name}: {position} wire word disagrees with reported bits"
+    if _int(s.get("frames_sent")) < 1 or s.get("delivered", True) is not True:
+        return f"{name}: no confirmed delivery"
     if _int(s.get("dispatches")) < 1 or _int(s.get("dispatches_bad")) != 0:
         return f"{name}: no clean MotionCore dispatch audit"
-    if s.get("clamped") is not False:
+    if s.get("clamped") is not False or _int(s.get("frames_clamped", 0)) != 0:
         return f"{name}: clamped or unknown"
     return ""
 
@@ -87,15 +103,24 @@ def verify_result(res: dict) -> tuple[str, list[str]]:
         return "unverified", ["the service gave no verified verdict (older service?)"]
     if not (res.get("ok") is True and verdict == "measured"):
         return "not ok", [str(verdict)]
-    steps = res.get("steps") or []
-    why = [] if steps else ["no steps"]
-    rows = [("baseline", res.get("baseline") or {})] + [(f"{s.get('field')}={s.get('value')}", s) for s in steps]
-    why += [w for w in (_step_evidence_problem(n, s) for n, s in rows) if w]
+    if res.get("abort") or res.get("inconclusive") or res.get("clamped_steps"):
+        return "unverified", ["measured verdict conflicts with an abort or clamp"]
+    steps = res.get("steps")
+    if not isinstance(steps, list) or not steps or not all(isinstance(s, dict) for s in steps):
+        return "unverified", ["missing or malformed probe steps"]
+    if not isinstance(res.get("baseline"), dict):
+        return "unverified", ["missing or malformed baseline"]
+    rows = [("baseline", res["baseline"])] + [(f"{s.get('field')}={s.get('value')}", s) for s in steps]
+    why = [w for w in (_step_evidence_problem(n, s) for n, s in rows) if w]
     return ("unverified", why) if why else ("measured", [])
 
 
 def print_result(res: dict) -> int:
     """Human summary: requested vs sent bits per step, clamps, sport_mode, and the verdict. Returns the exit code."""
+    status, why = verify_result(res)
+    if status == "unverified":
+        print(f"gear_probe: UNVERIFIED — {'; '.join(why)}")
+        return EXIT_UNVERIFIED
     rows = ([("baseline", res["baseline"])] if res.get("baseline") else []) + [(f"{s['field']}={s['value']}", s) for s in res.get("steps") or []]
     for name, s in rows:
         sent = (s.get("sent") or {}).get("last")
@@ -106,13 +131,9 @@ def print_result(res: dict) -> int:
         if s.get("clamped"):
             print(f"      mismatch: {'; '.join(s.get('mismatch') or [])}")
             print(f"      clamps:   {'; '.join(s.get('clamps') or [])}")
-    status, why = verify_result(res)
     if status == "measured":
         print("gear_probe: OK — measured")
         return 0
-    if status == "unverified":
-        print(f"gear_probe: UNVERIFIED — {'; '.join(why)}")
-        return EXIT_UNVERIFIED
     print(f"gear_probe: NOT OK — {why[0]}")
     return 1
 

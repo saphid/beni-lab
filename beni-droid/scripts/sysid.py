@@ -67,9 +67,13 @@ def verify_result(res: dict) -> tuple[str, list[str]]:
         return "unverified", ["the service gave no verified verdict (older service?)"]
     if not (res.get("ok") is True and verdict == "measured"):
         return "not ok", [str(verdict)]
+    if res.get("abort") or res.get("inconclusive") or res.get("clamped_jogs"):
+        return "unverified", ["measured verdict conflicts with an abort or clamp"]
     jogs = res.get("jogs")
-    if not isinstance(jogs, list) or not jogs or len(jogs) != res.get("jogs_run"):
+    if not isinstance(jogs, list) or not jogs or len(jogs) != _int(res.get("jogs_run")):
         return "unverified", ["no per-jog wire evidence"]
+    if {_int(j.get("jog")) for j in jogs if isinstance(j, dict)} != set(range(len(jogs))):
+        return "unverified", ["expected one audit for each jog"]
     why = [f"jog {j.get('jog')}: no clean MotionCore dispatch audit" for j in jogs
            if _int(j.get("dispatches")) < 1 or _int(j.get("dispatches_bad")) != 0 or j.get("clamped") is not False]
     return ("unverified", why) if why else ("measured", [])
