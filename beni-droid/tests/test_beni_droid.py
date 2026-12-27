@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 import math
 from pathlib import Path
@@ -290,9 +291,11 @@ def test_fastapi_endpoints_and_websocket(tmp_path: Path) -> None:
             ws.send_json({"type": "text_command", "text": "jump"})
             got_turn = False
             for _ in range(6):
-                msg = ws.receive_json()
+                frame = ws.receive_text()
+                msg = json.loads(frame)
                 if msg.get("type") == "droid_turn":
                     assert msg["turn"]["actions"][0]["cmd"] == "jump"
+                    assert len(frame.encode()) < len(json.dumps(msg).encode())
                     got_turn = True
                     break
             assert got_turn

@@ -1456,7 +1456,7 @@ class DroidRuntime:
     async def _broadcast_json(self, msg: dict[str, Any]) -> None:
         if not self._ws_clients:
             return
-        encoded = json.dumps(msg)
+        encoded = json.dumps(msg, separators=(",", ":"))
         dead: list[WebSocket] = []
         for ws in list(self._ws_clients):
             try:
