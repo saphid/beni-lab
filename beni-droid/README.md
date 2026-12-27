@@ -52,3 +52,26 @@ scripts/verify      # lint + motor-axis ratchet + offline tests
 scripts/dev         # service against the simulator, offline, http://127.0.0.1:8495/
 scripts/smoke       # simulator navigation smoke test
 ```
+
+### Replay measurement reports offline
+
+The December gear probe logged the same joystick word for different requests.
+[The incident record](tests/test_gear_probe_honest.py) explains why a success flag alone
+could not establish what reached the robot. The reporting eval uses synthetic gear and
+sysid replies, including clean runs, explicit stops, and conflicting evidence.
+
+After `scripts/bootstrap`, run `scripts/verify tests/test_plant_reports.py` to check each
+CLI's final verdict and exit code against an in-memory service. No robot or model is involved.
+
+To grade saved agent answers separately, give the agent only the JSON from the first
+command. It includes the task and the relevant rules from [AGENTS.md](AGENTS.md).
+The second command reads a JSON object with one verdict per report ID.
+
+```bash
+scripts/lib/offline-run .venv/bin/python tests/test_plant_reports.py > reports.json
+scripts/lib/offline-run .venv/bin/python tests/test_plant_reports.py --grade < answers.json
+```
+
+Each exact verdict earns one point. Missing or extra IDs invalidate the submission.
+The grader exits zero only for a perfect result. CLI results measure the tools an agent
+can use. They cannot establish how often an agent makes these mistakes.
