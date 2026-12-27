@@ -1216,15 +1216,10 @@ class MotionCore:
     def close(self) -> None:
         """Close every motor-owned endpoint (neutral word, then LEAV) and stop the motor loop."""
         self._stop_evt.set()
-        t, loop = self._thread, self._loop
-        if t is not None and t.is_alive() and t is not threading.current_thread() and loop is not None:
-            try:
-                asyncio.run_coroutine_threadsafe(self._close_endpoints(), loop).result(1.5)
-            except Exception as exc:
-                logger.debug("closing motor endpoints failed: %r", exc)
-            with contextlib.suppress(RuntimeError):
-                loop.call_soon_threadsafe(loop.stop)
-            t.join(timeout=1.5)
+        self._kick()
+        t = self._thread
+        if t is not None and t.is_alive() and t is not threading.current_thread():
+            t.join(timeout=3.0)  # 1.5 s for endpoint cleanup plus 1.5 s for thread exit
         self._thread = None
         close = getattr(self.sink, "close", None)
         if callable(close):
@@ -1335,12 +1330,13 @@ class MotionCore:
     def _run(ref: weakref.ref[MotionCore], stop_evt: threading.Event, period: float, ready: threading.Event) -> None:
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
+        ticks_stopped = asyncio.Event()
         state: dict[str, Any] = {"next": time.monotonic(), "last": None}
 
         def tick(early: bool = False) -> None:
             core = ref()
             if core is None or stop_evt.is_set():
-                loop.stop()
+                ticks_stopped.set()
                 return
             now = time.monotonic()
             if early:
@@ -1367,11 +1363,18 @@ class MotionCore:
             core._loop = loop
             core.motor_ident = threading.get_ident()
             core._tick_now_cb = lambda: tick(True)
-            loop.call_soon(tick)
+        loop.call_soon(tick)
         del core
         ready.set()
         try:
-            loop.run_forever()
+            # Stop producing frames first. A queued tick must not stop the loop before neutral and LEAV go out.
+            loop.run_until_complete(ticks_stopped.wait())
+            core = ref()
+            if core is not None:
+                try:
+                    loop.run_until_complete(asyncio.wait_for(core._close_endpoints(), timeout=1.5))
+                except (Exception, asyncio.CancelledError) as exc:
+                    logger.debug("closing motor endpoints failed: %r", exc)
         finally:
             core = ref()
             if core is not None:
