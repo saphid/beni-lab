@@ -54,6 +54,24 @@ def test_npc_sqlite_persistence_and_decaying_beliefs(tmp_path: Path) -> None:
     d2.close()
 
 
+def test_person_writes_skip_unused_readback(tmp_path: Path) -> None:
+    npc = NpcDirector(tmp_path)
+    try:
+        statements: list[str] = []
+        npc.memory._conn.set_trace_callback(statements.append)
+        npc.on_voice_turn("", [], voice_identity={"speaker_id": "visitor", "tier": "family"}, now=1000.0)
+        npc.blackboard.update_person_belief("pat", display_name="Pat", role="family_adult", x_m=2.0, now=1001.0)
+        assert sum("FROM npc_people" in sql for sql in statements) == 2
+
+        assert npc.memory.get_person("visitor")["interactions_count"] == 1
+        assert npc.memory.get_person("pat")["last_x_m"] == 2.0
+        row = npc.memory.upsert_person("visitor", interaction_inc=1)
+        assert row == npc.memory.get_person("visitor")
+        assert row["interactions_count"] == 2
+    finally:
+        npc.close()
+
+
 def test_belief_updates_only_read_missing_profile_fields(tmp_path: Path) -> None:
     npc = NpcDirector(tmp_path)
     try:

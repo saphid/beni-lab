@@ -302,7 +302,9 @@ class NpcMemoryStore:
         last_posture: str | None = None,
         last_world_bearing_deg: float | None = None,
         falsified_ts: float | None = None,
+        return_row: bool = True,
     ) -> dict[str, Any]:
+        """Return the saved profile, or an empty dict for write-only callers."""
         pid = person_id.strip().lower()
         with self._lock:
             row = self._conn.execute("SELECT * FROM npc_people WHERE person_id = ?", (pid,)).fetchone()
@@ -378,6 +380,8 @@ class NpcMemoryStore:
                     ),
                 )
             self._conn.commit()
+            if not return_row:
+                return {}
             updated = self._conn.execute("SELECT * FROM npc_people WHERE person_id = ?", (pid,)).fetchone()
             return dict(updated) if updated else {}
 
@@ -652,6 +656,7 @@ class NpcBlackboard:
             self._last_db_upsert_ts[pid] = t
             self.memory.upsert_person(
                 pid,
+                return_row=False,
                 display_name=disp,
                 role=rl,
                 last_room=room,
@@ -702,7 +707,7 @@ class NpcBlackboard:
             b.negative_obs_streak = 0
             b.source = "frustum_falsified"
         self._last_db_upsert_ts[pid] = t
-        self.memory.upsert_person(pid, belief_state="UNKNOWN", falsified_ts=t)
+        self.memory.upsert_person(pid, return_row=False, belief_state="UNKNOWN", falsified_ts=t)
         if record_episode:
             self.memory.add_episode(
                 "location_falsified",
@@ -750,7 +755,7 @@ class NpcBlackboard:
             if pid in vis_set:
                 if b.belief_state != "VISIBLE":
                     b.belief_state = "VISIBLE"
-                    self.memory.upsert_person(pid, belief_state="VISIBLE", last_seen_ts=t)
+                    self.memory.upsert_person(pid, return_row=False, belief_state="VISIBLE", last_seen_ts=t)
                 b.updated_ts = t
                 b.negative_obs_streak = 0
                 continue
@@ -773,7 +778,7 @@ class NpcBlackboard:
                 # Looking away from LKP -> assume person is STILL THERE unless proven otherwise!
                 if b.belief_state == "VISIBLE":
                     b.belief_state = "ASSUMED_AT_LKP"
-                    self.memory.upsert_person(pid, belief_state="ASSUMED_AT_LKP")
+                    self.memory.upsert_person(pid, return_row=False, belief_state="ASSUMED_AT_LKP")
                 b.negative_obs_streak = 0
                 continue
 
@@ -1101,6 +1106,7 @@ class NpcDirector:
         if sid and sid not in ("other", "unknown") and tier in KNOWN_VOICE_TIERS:
             self.memory.upsert_person(
                 sid,
+                return_row=False,
                 display_name=sname or sid.title(),
                 role=srole or "family_adult",
                 affinity_delta=0.01,
