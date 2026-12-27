@@ -5,9 +5,6 @@ from __future__ import annotations
 import json
 import sys
 
-import httpx
-import pytest
-
 
 def reports():
     ok = {"ok": True, "verdict": "measured"}
@@ -55,8 +52,15 @@ CASES = reports()
 VERDICTS = {"measured": (0, "OK — measured"), "unverified": (3, "UNVERIFIED"), "not ok": (1, "NOT OK")}
 
 
-@pytest.mark.parametrize("case", CASES)
+def pytest_generate_tests(metafunc):
+    # Keep the standalone exporter and grader free of test dependencies.
+    if "case" in metafunc.fixturenames:
+        metafunc.parametrize("case", CASES)
+
+
 def test_plant_report(case, monkeypatch, capsys):
+    import httpx
+
     from beni_droid.plant_client import PlantClient
     from scripts import gear_probe, sysid
 
