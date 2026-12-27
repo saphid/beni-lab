@@ -962,7 +962,7 @@ class DroidRuntime:
         tid = self._next_turn_id()
         has_audio = self._store_utterance_wav(tid, wav_bytes, raw_wav_bytes=raw_wav_bytes)
         # Do NOT overwrite executor._last_voice_identity before knowing if the turn is ignored!
-        ctx = self._robot_context()
+        ctx = self._robot_context() if self.config.allow_cloud_llm_fallback else {}
         if voice_identity:
             ctx["voice_identity"] = voice_identity
 
