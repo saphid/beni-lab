@@ -11,6 +11,23 @@ from beni_droid.robot_link import DroidRobotLink
 
 
 @pytest.mark.asyncio
+async def test_shutdown_stops_the_video_worker_even_after_restart(monkeypatch: pytest.MonkeyPatch) -> None:
+    link = DroidRobotLink(simulator_only=True)
+    hub = link.video_hub
+    monkeypatch.setattr(hub, "_decode_one", lambda *_: None)
+    try:
+        for _ in range(2):
+            hub.on_h265_access_unit(b"frame", is_keyframe=True, ts_us=0)
+            worker = hub._thread
+            assert worker is not None and worker.is_alive()
+            await link.shutdown()
+            assert not worker.is_alive()
+        await link.shutdown()
+    finally:
+        hub.close()
+
+
+@pytest.mark.asyncio
 async def test_simulator_only_link_refuses_physical_paths() -> None:
     link = DroidRobotLink(simulator_only=True)
     assert await link.probe_physical_beni() is None
