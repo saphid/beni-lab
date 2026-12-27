@@ -13,8 +13,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: beni-droid offline checks
+  offline:
+    name: beni-droid (${{ matrix.suite }})
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [motion, follow-plant-stance, remaining]
     # offline-run needs unprivileged user and network namespaces, denied on the 24.04 image.
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -29,4 +33,22 @@ jobs:
         with:
           python-version: '3.12'
       - run: scripts/bootstrap
-      - run: scripts/verify
+      - name: Verify offline
+        run: |
+          motion=(tests/test_motion_*.py tests/test_motor_wire.py)
+          controls=(tests/test_follow_*.py tests/test_plant_*.py tests/test_stance_*.py)
+          case "${{ matrix.suite }}" in
+            motion) scripts/verify "${motion[@]}" ;;
+            follow-plant-stance) scripts/verify "${controls[@]}" ;;
+            remaining) scripts/verify "${motion[@]/#/--ignore=}" "${controls[@]/#/--ignore=}" ;;
+            *) exit 1 ;;
+          esac
+
+  verify:
+    name: beni-droid offline checks
+    needs: offline
+    if: always()
+    runs-on: ubuntu-22.04
+    timeout-minutes: 1
+    steps:
+      - run: test "${{ needs.offline.result }}" = success
