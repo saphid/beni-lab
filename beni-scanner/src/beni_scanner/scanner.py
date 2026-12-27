@@ -13,6 +13,7 @@ import io
 import json
 import logging
 import math
+import os
 import shutil
 import time
 import uuid
@@ -81,6 +82,23 @@ def _safe_scan_id(scan_id: str) -> str:
     return cleaned
 
 
+def _scan_summary(data: dict[str, Any], default_name: str) -> dict[str, Any]:
+    frames = data.get("frames") or []
+    return {
+        "scan_id": data.get("scan_id", default_name),
+        "name": data.get("name", default_name),
+        "mode": data.get("mode", "panorama_360"),
+        "status": data.get("status", "completed"),
+        "created_at": data.get("created_at"),
+        "updated_at": data.get("updated_at"),
+        "station_count": len(data.get("stations") or []),
+        "frame_count": len(frames),
+        "panorama_count": len(data.get("panoramas") or []),
+        "detection_count": len(data.get("detections") or []),
+        "cover_frame": frames[0]["filename"] if frames else None,
+    }
+
+
 class RoomScannerEngine:
     """Owns the active room scan lifecycle and persisted scan library."""
 
@@ -88,6 +106,7 @@ class RoomScannerEngine:
         self.robot_link = robot_link
         self.scans_dir = scans_dir
         self.scans_dir.mkdir(parents=True, exist_ok=True)
+        self._scan_summaries: dict[tuple[str, int, int, int, int, int], dict[str, Any]] = {}
 
         self._lock = asyncio.Lock()
         self._task: asyncio.Task[None] | None = None
@@ -148,37 +167,26 @@ class RoomScannerEngine:
     def list_scans(self) -> list[dict[str, Any]]:
         items: list[dict[str, Any]] = []
         if not self.scans_dir.exists():
+            self._scan_summaries.clear()
             return items
+        summaries = {}
         for entry in sorted(self.scans_dir.iterdir(), reverse=True):
             if not entry.is_dir():
                 continue
             mp = entry / "manifest.json"
-            if not mp.exists():
-                continue
             try:
-                data = json.loads(mp.read_text(encoding="utf-8"))
-            except Exception:
+                with mp.open(encoding="utf-8") as manifest:
+                    # Writers replace manifests atomically. Identify the file we actually opened.
+                    st = os.fstat(manifest.fileno())
+                    key = (entry.name, st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+                    summary = self._scan_summaries.get(key)
+                    if summary is None:
+                        summary = _scan_summary(json.loads(manifest.read()), entry.name)
+            except (OSError, ValueError, RecursionError):
                 continue
-            frames = data.get("frames") or []
-            panos = data.get("panoramas") or []
-            stations = data.get("stations") or []
-            cover = frames[0]["filename"] if frames else None
-            items.append(
-                {
-                    "scan_id": data.get("scan_id", entry.name),
-                    "name": data.get("name", entry.name),
-                    "mode": data.get("mode", "panorama_360"),
-                    "status": data.get("status", "completed"),
-                    "created_at": data.get("created_at"),
-                    "updated_at": data.get("updated_at"),
-                    "station_count": len(stations),
-                    "frame_count": len(frames),
-                    "panorama_count": len(panos),
-                    "detection_count": len(data.get("detections") or []),
-                    "cover_frame": cover,
-                    "has_floorplan": (entry / "floorplan.png").exists(),
-                }
-            )
+            summaries[key] = summary
+            items.append({**summary, "has_floorplan": (entry / "floorplan.png").exists()})
+        self._scan_summaries = summaries
         items.sort(key=lambda x: x.get("created_at") or "", reverse=True)
         return items
 
