@@ -282,6 +282,39 @@ def test_wire_gate_fails_live_with_the_flood_off() -> None:
 
 
 @pytest.mark.asyncio
+async def test_close_with_a_queued_tick_sends_neutral_before_leaving() -> None:
+    robot = Robot()
+    link = Link(physical=False)
+    core = MotionCore(link)
+    try:
+        link.client = await ucp_rig.connect_client(core, robot.port)
+        lease = core.acquire("nav", bind_task=False)
+        assert core.set_sticks(lease=lease, ly=0.5)
+        assert await asyncio.to_thread(robot.wait_for, lambda: bool(robot.words) and not is_neutral_word(robot.words[-1].word))
+
+        # Hold the loop so the next command tick sees the close request before it runs.
+        blocked = threading.Event()
+
+        def hold_until_close() -> None:
+            blocked.set()
+            core._stop_evt.wait(2.0)
+
+        loop = core.motor_loop()
+        assert loop is not None
+        loop.call_soon_threadsafe(hold_until_close)
+        assert await asyncio.to_thread(blocked.wait, 1.0)
+        assert core.set_sticks(lease=lease, ly=0.5)
+        core.close()
+
+        assert await asyncio.to_thread(robot.wait_for, lambda: robot.server.session is None)
+        assert is_neutral_word(robot.words[-1].word)
+        assert lease.revoked and not link.client.ucp.connected
+    finally:
+        core.close()
+        robot.close()
+
+
+@pytest.mark.asyncio
 async def test_sender_never_emits_a_moving_word_after_its_neutral() -> None:
     """Astra round 2: the receiver applied seq0 ly .5 -> seq2 ly 0 -> seq1 ly .5 because two senders (MotionCore on a
     dup() socket, nebi's ACK path on the loop) shared one session. With one wire owner the SENDER's own datagram
