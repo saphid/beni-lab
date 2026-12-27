@@ -126,6 +126,34 @@ def test_npc_interruptible_goal_stack_pause_resume_and_stop(tmp_path: Path) -> N
 
 
 @pytest.mark.asyncio
+async def test_text_commands_only_read_prompt_memory_for_cloud_planning(tmp_path: Path) -> None:
+    from unittest.mock import patch
+
+    from beni_droid.app import DroidRuntime
+    from beni_droid.brain import DroidPlan
+    from beni_droid.config import DroidConfig
+
+    runtime = DroidRuntime(DroidConfig(data_dir=tmp_path, auto_hunt=False))
+    try:
+        runtime.npc.memory.set_fact("test", "remembered")
+        statements: list[str] = []
+        runtime.npc.memory._conn.set_trace_callback(statements.append)
+        result = await runtime.process_text_command("paper", enforce_wake_word=True)
+        assert result["plan"]["ignore_reason"] == "wake_word_not_heard"
+        assert not any("npc_facts" in sql or "npc_episodes" in sql for sql in statements)
+
+        runtime.config.allow_cloud_llm_fallback = True
+        text = "remember this spot as kitchen"
+        with patch.object(runtime.brain, "_plan_groq", return_value=DroidPlan(text, ignored=True)) as planner:
+            await runtime.process_text_command(text)
+        context = planner.await_args.args[2]
+        assert context["npc"]["facts"] == {"test": "remembered"}
+        assert context["world"]["room"] == runtime.world_model.room_type
+    finally:
+        await runtime.shutdown()
+
+
+@pytest.mark.asyncio
 async def test_npc_runtime_where_is_and_kid_flip_safety(tmp_path: Path) -> None:
     import asyncio
     from types import SimpleNamespace
