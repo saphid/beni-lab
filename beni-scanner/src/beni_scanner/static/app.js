@@ -49,6 +49,7 @@ const state = {
     autoSpin: true,
     rafId: 0,
     lastTs: 0,
+    lastView: null,
   },
 };
 
@@ -1392,6 +1393,7 @@ function uploadMap3dCloud(data) {
   }
   gl.bindBuffer(gl.ARRAY_BUFFER, m3.vboCam);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(camVerts), gl.STATIC_DRAW);
+  m3.lastView = null; // New buffers can have identical bounds and point counts.
   m3.camCount = cams.length;
   m3.ptCount = ptCount;
 
@@ -1474,6 +1476,16 @@ function renderMap3dFrame(ts) {
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;
+    m3.lastView = null;
+  }
+
+  // Keep checking layout and controls, but leave the composited canvas alone when idle.
+  const viewKey = m3.autoSpin ? null : [
+    w, h, dpr, m3.yaw, m3.pitch, m3.dist, ...m3.target, m3.maxY, m3.ptSize,
+  ];
+  if (viewKey && m3.lastView && viewKey.every((v, i) => v === m3.lastView[i])) {
+    m3.rafId = requestAnimationFrame(renderMap3dFrame);
+    return;
   }
 
   gl.viewport(0, 0, w, h);
@@ -1536,12 +1548,14 @@ function renderMap3dFrame(ts) {
     gl.disableVertexAttribArray(aCol);
   }
 
+  m3.lastView = viewKey;
   m3.rafId = requestAnimationFrame(renderMap3dFrame);
 }
 
 function startMap3dLoop() {
   const m3 = state.map3d;
   if (!m3.rafId) {
+    m3.lastView = null;
     m3.lastTs = 0;
     m3.rafId = requestAnimationFrame(renderMap3dFrame);
   }
@@ -1809,6 +1823,11 @@ function setScanMode(mode) {
 
 // ---------------------------------------------------------------- Wire Events
 
+function handleVisibilityChange() {
+  if (document.hidden) stopJoyHold();
+  else state.map3d.lastView = null;
+}
+
 function initEvents() {
   // Connection modal
   ["btn-open-connect", "btn-connect-cta", "btn-fpv-connect", "btn-empty-connect", "btn-banner-open-conn"].forEach(
@@ -2055,9 +2074,7 @@ function initEvents() {
   });
 
   window.addEventListener("blur", stopJoyHold);
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stopJoyHold();
-  });
+  document.addEventListener("visibilitychange", handleVisibilityChange);
 
   // Keyboard shortcuts
   window.addEventListener("keydown", (e) => {
